@@ -341,6 +341,10 @@ details.fold[open] > summary::after { transform:rotate(-135deg) translate(-2px,-
 .tl li.done .state { color:var(--green); min-height:26px; }
 .tl .btn-text { padding:9px 8px; font-size:15px; margin:-8px 0; }
 
+.join { margin-top:16px; padding:16px; border-radius:var(--r); background:var(--blue-soft); }
+.join b { display:block; }
+.join a.btn { margin-top:12px; text-decoration:none; }
+
 /* ---------- 選期間 ---------- */
 .range-btn { width:100%; justify-content:flex-start; text-align:left; min-height:48px; padding:8px 12px; font-weight:400; }
 .range-btn b { font-weight:600; white-space:nowrap; }
@@ -372,7 +376,7 @@ details.fold[open] > summary::after { transform:rotate(-135deg) translate(-2px,-
 .swal2-html-container { font-size:16px !important; line-height:1.6 !important; overflow:auto; }
 .swal2-actions { gap:10px; width:100%; padding:0 22px; }
 .swal2-actions .btn { flex:1 1 130px; }
-.swal2-container .btn { margin:0; }
+.swal2-container .btn:not(.btn-wide) { margin:0; }
 .kv { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 16px; text-align:left; }
 .kv dt { color:var(--ink-2); }
 .kv dd { font-weight:600; overflow-wrap:anywhere; }
@@ -522,6 +526,7 @@ details.fold[open] > summary::after { transform:rotate(-135deg) translate(-2px,-
         <ol class="rules" id="articles" tabindex="0" aria-label="借用辦法"></ol>
         <label class="check"><input type="checkbox" id="agree" aria-describedby="e-agree"><span>我已詳閱並代表本單位同意遵守《空間管理借用辦法》</span></label><p class="err" id="e-agree"></p>
       </div>
+      <p class="note gap" id="groupHint" hidden>送出後記得加入借用場地的 LINE 群組。場地協調和違規狀況會在群組通知。</p>
       <button type="submit" class="btn btn-main btn-wide" id="bookingSubmit">送出登記</button>
     </form>
   </div></section>
@@ -899,7 +904,7 @@ async function loadConfig() {
   try {
     const config = JSON.parse(await rpc('getSiteConfig'));
     if (Array.isArray(config.venues) && config.venues.length) VENUES = config.venues;
-    LIMITS = {...LIMITS, ...config.limits}; WORDS = {...WORDS, ...config.words}; articles = config.articles || [];
+    LIMITS = {...LIMITS, ...config.limits}; WORDS = {...WORDS, ...config.words}; articles = config.articles || []; $('groupHint').hidden = !config.lineGroup;
     if (!openVenues().some(v => v.id === venueFilter)) venueFilter = '';
     applyRules(); renderVenueChips(); venueRadios(); manualVenues(); renderBoard(); numberSlots();
     if (calendar) { calendar.setOption('slotMinTime', clock(LIMITS.openStart) + ':00'); calendar.setOption('slotMaxTime', clock(LIMITS.openEnd) + ':00'); calendar.refetchEvents(); }
@@ -1176,7 +1181,8 @@ async function submitBooking(event) {
     const response = await rpc('submitReservation', payload);
     const message = String(response && response.message || '');
     if (response && response.status === 'success') {
-      await say('登記已送出，等候審核', message);
+      if (/^https:\/\//.test(response.groupUrl || '')) await dialog({title:'登記已送出，等候審核', confirmButtonText:'完成', customClass:{confirmButton:'btn'}, html:el('div', {}, el('p', {text:message}), el('div', {class:'join'}, el('b', {text:'還沒加入 LINE 群組？'}), el('p', {class:'hint', text:'場地協調和違規狀況會在群組通知。已經在群組裡就不用再加。'}), el('a', {class:'btn btn-main btn-wide', id:'joinGroup', href:response.groupUrl, target:'_blank', rel:'noopener', text:'加入 LINE 群組'})))});
+      else await say('登記已送出，等候審核', message);
       $('slots').replaceChildren(); addSlot(); activitySlot.reset(); $('agree').checked = false;
       document.querySelectorAll('#bookingVenues input').forEach(input => { input.checked = false; }); showVenueRules(null); loadBookings(true); loadPenalties(); setBoardDay(slots[0].date); go('status');
     } else if (response && response.status === 'conflict') dialog({title:'這些時段不能借', html:lines(message), confirmButtonText:'回去修改'});

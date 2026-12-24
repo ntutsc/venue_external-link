@@ -171,6 +171,33 @@ input[type=date].input, input[type=time].input { -webkit-appearance:none; appear
 .bar b { flex:1; white-space:nowrap; }
 .all { display:flex; align-items:center; gap:8px; font-weight:600; min-height:44px; padding:0 4px; cursor:pointer; }
 .all input { width:22px; height:22px; margin:0; accent-color:var(--blue); }
+.rte { min-height:48px; padding:10px 12px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--card); font-size:16px; line-height:1.75; white-space:pre-wrap; overflow-wrap:anywhere; cursor:text; }
+.rte:focus { outline:3px solid #38A3DB; outline-offset:1px; }
+.rte:empty::before { content:attr(data-hint); color:#66798A; }
+.rte b { color:var(--red); font-weight:700; }
+.tok { display:inline-block; padding:0 6px; margin:0 1px; border-radius:5px; background:var(--blue-soft); box-shadow:inset 0 -1.5px 0 var(--blue); line-height:1.5; white-space:normal; }
+.rte-bar { position:sticky; top:60px; z-index:5; margin:0 0 10px; padding:10px; border:1px solid var(--line); border-radius:var(--r); background:var(--card); box-shadow:0 4px 14px rgba(15,34,51,.08); }
+.rte-bar .btns { align-items:center; }
+.rte-bar .select { flex:1 1 220px; width:auto; min-height:44px; padding-top:8px; padding-bottom:8px; }
+.rte-bar .btn[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#fff; }
+.rte-bar .hint:empty { display:none; }
+.rte-bar .hint { margin-top:6px; color:var(--red); }
+details.fold { border:1px solid var(--line); border-radius:var(--r); background:var(--sunken); }
+details.fold > summary { min-height:48px; padding:11px 14px; font-weight:600; cursor:pointer; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+details.fold > summary::-webkit-details-marker { display:none; }
+details.fold > summary::after { content:""; width:9px; height:9px; flex:none; border-right:2px solid var(--ink-2); border-bottom:2px solid var(--ink-2); transform:rotate(45deg) translate(-2px,-2px); }
+details.fold[open] > summary::after { transform:rotate(-135deg) translate(-2px,-2px); }
+.fold-in { padding:4px 14px 14px; }
+.group-now { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; padding:12px 14px; margin-bottom:12px; border:1px solid var(--line); border-radius:var(--r); background:var(--sunken); }
+.group-now > div { flex:1 1 220px; min-width:0; }
+.group-now b { margin-left:8px; overflow-wrap:anywhere; }
+.group-pick { width:100%; justify-content:space-between; text-align:left; margin-top:8px; min-height:52px; }
+.group-pick b { overflow-wrap:anywhere; }
+.dots { list-style:disc; padding-left:22px; }
+.dots li { margin-bottom:6px; }
+.dots.fold-in { padding:4px 14px 10px 34px; }
+.line-bg { background:#8CABD9; border-radius:var(--r); padding:16px; }
+.line-card { max-width:300px; margin:0 auto; background:#fff; border-radius:16px; overflow:hidden; }
 .pen { background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); margin-bottom:10px; }
 .pen.stop { border-color:var(--red); }
 .pen > summary { display:grid; grid-template-columns:minmax(0,1fr) auto 12px; gap:2px 12px; align-items:center; min-height:64px; padding:12px 16px; cursor:pointer; list-style:none; border-radius:13px; }
@@ -575,7 +602,7 @@ function openBooking(b) {
 function changeStatus(list, status) {
   const verb = ACT[status], many = list.length > 1, needReason = ['退回', '已取消'].includes(status), coordinating = status === '協調中', notifies = coordinating || ['審核通過', '退回', '已取消'].includes(status);
   const reason = area('', 3, {maxlength:'300'}), noMail = list.filter(b => !b.email.includes('@')).length;
-  const mail = tick(coordinating ? '寄信通知原借用人和管理者' : '寄信通知聯絡人', true, (coordinating ? '管理者的信箱在「通知」設定。' : data.lineReady ? '議會 LINE 群組也會收到。' : '') + (noMail ? noMail + ' 筆沒有留 Email，要另外聯絡。' : ''));
+  const mail = tick(coordinating ? '寄信通知原借用人和管理者' : '寄信通知聯絡人', true, (data.lineReady && (data.lineEvents || []).includes(coordinating ? 'coordination' : status === '審核通過' ? 'approved' : 'declined') ? 'LINE 群組也會收到通知，不含原因和聯絡人。' : '') + (coordinating ? '管理者的信箱在「通知」設定。' : '') + (noMail ? noMail + ' 筆沒有留 Email，要另外聯絡。' : ''));
   const about = {'協調中':'協調有結果之前，時段會先保留給原借用單位。', '已結案':'用在照片用別的方式收到，或不需要照片的時候。' + (list.some(b => b.overdue) ? '已經成立的記點不會跟著消失，要更正請到「記點」。' : '')}[status];
   modal({title:many ? verb + ' ' + list.length + ' 筆借用？' : verb + '「' + list[0].club + '」的借用？', guard:true, focus:needReason,
     body:[el('ul', {style:'margin-bottom:14px'}, list.slice(0, 6).map(b => el('li', {}, el('span', {class:'num', style:'font-size:18px', text:fullDay(b.date) + ' ' + b.time}), '　' + venueName(b.location) + (many ? '，' + b.club : ''))), list.length > 6 ? el('li', {class:'hint', text:'還有 ' + (list.length - 6) + ' 筆'}) : null),
@@ -586,7 +613,7 @@ function changeStatus(list, status) {
       selected.clear(); box.close(); await reload().catch(error => { if (!error.login) toast('已完成，但清單沒有更新。請按「更新」。'); });
       if (result.failed.length || result.unsent.length) modal({title:result.done ? '完成 ' + result.done + ' 筆，有些需要你處理' : '沒有完成', focus:false, body:[
         result.failed.length ? [el('h3', {text:'沒有更改'}), el('ul', {style:'margin-bottom:14px'}, result.failed.map(item => el('li', {class:'item'}, el('span', {}, el('b', {text:item.booking}), item.message))))] : null,
-        result.unsent.length ? [el('h3', {text:'狀態已更改，但沒有寄出通知信'}), el('p', {class:'hint', text:'沒有留 Email，或今天的寄信額度用完了，請另外聯絡。'}), el('ul', {}, result.unsent.map(text => el('li', {class:'item', text})))] : null].flat().filter(Boolean), actions:[{text:'知道了', kind:'btn-main', run:() => {}}]});
+        result.unsent.length ? [el('h3', {text:'狀態已更改，但有人沒收到通知'}), el('p', {class:'hint', text:'可能是沒有留 Email，或今天的寄信額度用完了，請另外聯絡。'}), el('ul', {}, result.unsent.map(text => el('li', {class:'item', text})))] : null].flat().filter(Boolean), actions:[{text:'知道了', kind:'btn-main', run:() => {}}]});
       else toast('已' + verb + (many ? ' ' + result.done + ' 筆' : '') + (notifies && mail.box.checked ? '，通知信已寄出。' : '。'));
       return false;
     }}]});
@@ -710,7 +737,7 @@ function fixPenalty(item) {
 // 設定
 // ============================================================
 let settingTab = 'venues', settings = null;
-const TABS = [['venues', '場地'], ['units', '社團'], ['notices', '停止借用'], ['articles', '借用辦法'], ['penaltyRules', '處罰規則'], ['limits', '系統規定']];
+const TABS = [['venues', '場地'], ['units', '社團'], ['notices', '停止借用'], ['articles', '借用辦法'], ['penaltyRules', '處罰規則'], ['limits', '系統規定'], ['folders', '檔案存放']];
 async function showSettings(force) {
   const host = $('p-settings');
   const tabs = el('div', {class:'chips', role:'tablist', 'aria-label':'設定項目'}, TABS.map(([key, text]) => el('button', {type:'button', class:'chip', role:'tab', id:'t-' + key, 'aria-selected':String(settingTab === key), 'aria-controls':'settingBody', text, onclick:() => { if (key !== settingTab) leaveDirty(() => { settingTab = key; showSettings(); $('t-' + key).focus(); }); }})));
@@ -718,7 +745,8 @@ async function showSettings(force) {
   host.replaceChildren(head('settings', '設定', '改完馬上生效，同學重新整理網頁就會看到。'), tabs, body);
   try {
     if (!settings || !loaded.settings || force) { const [result] = await Promise.all([call('settings'), loadStart(force)]); settings = result; loaded.settings = true; }
-    body.replaceChildren(...{venues:venueTab, units:unitTab, notices:noticeTab, articles:articleTab, penaltyRules:penaltyRuleTab, limits:limitTab}[settingTab]().filter(Boolean));
+    const parts = await {venues:venueTab, units:unitTab, notices:noticeTab, articles:articleTab, penaltyRules:penaltyRuleTab, limits:limitTab, folders:folderTab}[settingTab]();
+    if (body.isConnected) body.replaceChildren(...parts.filter(Boolean));
   } catch (error) { failed(body, error, () => showSettings(true)); }
 }
 async function settingsSaved(text) { data = null; loaded = {}; toast(text); await showSettings(true); }
@@ -768,20 +796,109 @@ function addNotice() {
       return false;
     }}]});
 }
+// ---------- 借用辦法編輯器 ----------
+// 畫面上直接看到粗體和目前的數字；存檔時才轉成後端用的寫法（粗體 **…**、自動數字 {…}）。
+// 條文在程式裡是一串單位：一個字，或一個自動數字，各自記著是不是粗體。
+const ZW = '\u200B'; // 看不見的字元，讓游標能停在自動數字旁邊
+function parseRule(text, words) {
+  const units = [];
+  String(text).split('**').forEach((part, index) => {
+    const bold = index % 2 === 1;
+    for (let i = 0; i < part.length; i++) { const match = part[i] === '{' && part.slice(i).match(/^\{([^{}]+)\}/); if (match && words[match[1].trim()] !== undefined) { units.push({tok:match[1].trim(), bold}); i += match[0].length - 1; } else units.push({ch:part[i], bold}); }
+  });
+  return units;
+}
+function ruleText(units) {
+  let out = '', bold = false;
+  units.forEach(u => { if (!!u.bold !== bold) { out += '**'; bold = !!u.bold; } out += u.tok ? '{' + u.tok + '}' : u.ch; });
+  return (bold ? out + '**' : out).trim();
+}
+function readRule(root) {
+  const units = [];
+  const walk = (node, bold) => node.childNodes.forEach(child => {
+    if (child.nodeType === 3) [...child.data.replace(/\*{2,}/g, '＊').split('')].forEach(ch => { if (ch !== ZW) units.push({ch:ch === '\u00A0' ? ' ' : ch, bold}); });
+    else if (child.nodeType !== 1) return;
+    else if (child.dataset.tok) units.push({tok:child.dataset.tok, bold});
+    else if (child.tagName === 'BR') { if (child.nextSibling || child.parentNode !== root) units.push({ch:'\n', bold}); }
+    else walk(child, bold || /^(B|STRONG)$/.test(child.tagName));
+  });
+  walk(root, false); return units;
+}
+function drawRule(root, units, words) {
+  const chip = u => el('span', {class:'tok', contenteditable:'false', 'data-tok':u.tok, title:u.tok + '：會跟著設定自動更新', text:String(words[u.tok])});
+  const nodes = []; let i = 0;
+  while (i < units.length) {
+    const bold = units[i].bold, box = bold ? el('b') : document.createDocumentFragment(); let text = '';
+    const flush = () => { if (text) box.append(text); text = ''; };
+    for (; i < units.length && !!units[i].bold === !!bold; i++) { const u = units[i]; if (u.tok) { if (!text && (!i || units[i - 1].tok)) text = ZW; flush(); box.append(chip(u)); if (i === units.length - 1) text = ZW; } else text += u.ch; }
+    flush(); nodes.push(box);
+  }
+  root.replaceChildren(...nodes);
+}
+const ruleOffset = (root, node, offset) => { const range = document.createRange(); range.selectNodeContents(root); range.setEnd(node, offset); return readRule(el('div', {}, range.cloneContents())).length; };
+function rulePlace(root, n) { // 第 n 個單位前面，在畫面上是哪個節點的哪個位置
+  let count = 0, last = [root, root.childNodes.length], found = null;
+  const walk = node => { for (const child of node.childNodes) { if (found) return; if (child.nodeType === 3) { for (let i = 0; i <= child.data.length; i++) { if (count === n && child.data[i] !== ZW) { found = [child, i]; return; } if (i < child.data.length && child.data[i] !== ZW) count++; } last = [child, child.data.length]; } else if (child.dataset.tok) { if (count === n) { found = [node, [...node.childNodes].indexOf(child)]; return; } count++; } else if (child.tagName === 'BR') count++; else walk(child); } };
+  walk(root); return found || last;
+}
+function selectRule(root, from, to) { const a = rulePlace(root, from), b = to === undefined || to === from ? a : rulePlace(root, to), range = document.createRange(); range.setStart(...a); range.setEnd(...b); root.focus({preventScroll:true}); const now = getSelection(); now.removeAllRanges(); now.addRange(range); }
+// 選單裡的自動數字，用看得懂的名稱；其他較少用的，條文裡已經有的照樣會顯示。
+const TOKENS = [['開放時間', '開放時間'], ['最多時段數', '一次最多登記幾個時段'], ['單月天數', '單月幾天要附申請單'], ['場復期限', '場復期限'], ['逾期點數', '逾期記幾點'], ['累計期間', '累計期間'], ['停權門檻', '累計多少會停權'], ['停權天數', '停權幾天'], ['停權時數', '停權幾小時'], ['自動核准天數', '幾天內自動核准']];
 function articleTab() {
-  const items = settings.articles.map(a => ({text:a.text, show:a.show})), list = el('div'), error = el('p', {class:'err', role:'alert'}), save = el('button', {type:'button', class:'btn btn-main', text:'儲存借用辦法', disabled:!dirty});
+  const words = settings.words, items = settings.articles.map(a => ({units:parseRule(a.text, words), show:a.show})), list = el('div', {class:'arts'}), error = el('p', {class:'err', role:'alert'}), save = el('button', {type:'button', class:'btn btn-main', text:'儲存借用辦法', disabled:true});
+  const past = []; let at = null; // at：游標最後停在哪一條、選了哪一段
   const touch = () => { dirty = true; save.disabled = false; };
-  const move = (from, to) => { items.splice(to, 0, items.splice(from, 1)[0]); touch(); draw(); const button = list.children[to].querySelector(to < from ? '[data-up]' : '[data-down]'); (button.disabled ? list.children[to].querySelector('textarea') : button).focus(); };
+  const keep = () => { past.push(items.map(item => ({units:item.units.slice(), show:item.show}))); if (past.length > 50) past.shift(); undo.disabled = false; };
+  const editor = i => list.children[i] && list.children[i].querySelector('.rte');
+  const tip = text => { say.textContent = text; };
+  const boldButton = el('button', {type:'button', class:'btn', id:'rteBold', 'aria-pressed':'false', onclick:() => {
+    watch(); if (!at || at.from === at.to) return tip('先選取要變粗體的文字，再按「粗體」。');
+    keep(); const item = items[at.i], part = item.units.slice(at.from, at.to), on = !part.every(u => u.bold), {i, from, to} = at;
+    item.units = item.units.map((u, k) => k >= from && k < to ? {...u, bold:on} : u); drawRule(editor(i), item.units, words); touch(); selectRule(editor(i), from, to); watch(); tip('');
+  }}, el('b', {text:'粗體'}));
+  const tokens = el('select', {class:'select', id:'rteToken', 'aria-label':'插入自動更新的數字', onchange:() => {
+    const name = tokens.value; tokens.value = ''; if (!name) return; watch();
+    if (!at) return tip('先點一下條文裡要插入的位置，再選數字。');
+    keep(); const {i, from, to} = at, item = items[i]; item.units.splice(from, to - from, {tok:name, bold:!!(item.units[from - 1] || {}).bold}); drawRule(editor(i), item.units, words); touch(); selectRule(editor(i), from + 1); watch(); tip('');
+  }}, el('option', {value:'', text:'插入自動更新的數字…'}), TOKENS.filter(([name]) => words[name] !== undefined).map(([name, label]) => el('option', {value:name, text:label + '：' + words[name]})));
+  const undo = el('button', {type:'button', class:'btn', id:'rteUndo', text:'復原', disabled:true, onclick:() => { const last = past.pop(); if (!last) return; items.splice(0, items.length, ...last); at = null; undo.disabled = !past.length; touch(); draw(); }}), say = el('p', {class:'hint', role:'status'});
+  // 按工具列時不要讓條文失去選取範圍
+  [boldButton, undo].forEach(button => button.addEventListener('mousedown', event => event.preventDefault()));
+  const watch = () => {
+    if (!list.isConnected) { document.removeEventListener('selectionchange', watch); return; }
+    const now = getSelection(), box = now.rangeCount && (now.anchorNode.nodeType === 1 ? now.anchorNode : now.anchorNode.parentNode), root = box && box.closest && box.closest('.rte'); if (!root || !list.contains(root) || !root.contains(now.focusNode)) return;
+    const range = now.getRangeAt(0), i = [...list.children].indexOf(root.closest('.art')), from = ruleOffset(root, range.startContainer, range.startOffset), to = range.collapsed ? from : ruleOffset(root, range.endContainer, range.endOffset);
+    at = {i, from, to}; const part = items[i].units.slice(from, to); boldButton.setAttribute('aria-pressed', String(part.length ? part.every(u => u.bold) : !!(items[i].units[from - 1] || {}).bold));
+  };
+  document.addEventListener('selectionchange', watch);
+  const move = (from, to) => { keep(); items.splice(to, 0, items.splice(from, 1)[0]); at = null; touch(); draw(); const button = list.children[to].querySelector(to < from ? '[data-up]' : '[data-down]'); (button.disabled ? editor(to) : button).focus(); };
+  const remove = i => { keep(); items.splice(i, 1); at = null; touch(); draw(); const near = Math.max(0, i - 1); selectRule(editor(near), items[near].units.length); };
   const draw = () => list.replaceChildren(...items.map((item, i) => {
-    const text = area(item.text, Math.min(6, Math.max(2, Math.ceil(item.text.length / 34))), {maxlength:'2000', 'aria-label':'第 ' + (i + 1) + ' 條'}), show = tick('顯示給同學', item.show), box = el('div', {class:'art' + (item.show ? '' : ' off')});
-    text.addEventListener('input', () => { item.text = text.value; touch(); }); show.box.addEventListener('change', () => { item.show = show.box.checked; box.classList.toggle('off', !item.show); touch(); });
+    const text = el('div', {class:'rte', contenteditable:'true', role:'textbox', 'aria-multiline':'true', 'aria-label':'第 ' + (i + 1) + ' 條', 'data-hint':'輸入條文'}), show = tick('顯示給同學', item.show), box = el('div', {class:'art' + (item.show ? '' : ' off')});
+    drawRule(text, item.units, words);
+    text.addEventListener('input', () => { item.units = readRule(text); if (!item.units.length) text.replaceChildren(); touch(); });
+    text.addEventListener('paste', event => { event.preventDefault(); const plain = (event.clipboardData.getData('text/plain') || '').replace(/\s*\n\s*/g, ' ').replace(/\*{2,}/g, '＊'); document.execCommand('insertText', false, plain); }); // 只貼文字，不帶別處的格式
+    text.addEventListener('drop', event => event.preventDefault());
+    text.addEventListener('keydown', event => {
+      if (event.isComposing || event.keyCode === 229) return; // 注音選字中
+      const key = event.key.toLowerCase();
+      if ((event.ctrlKey || event.metaKey) && key === 'b') { event.preventDefault(); watch(); boldButton.click(); }
+      else if ((event.ctrlKey || event.metaKey) && (key === 'i' || key === 'u')) event.preventDefault();
+      else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); watch(); if (items.length >= 60) return tip('最多 60 條。'); keep(); const cut = at ? at.to : item.units.length, rest = item.units.splice(cut); if (at) item.units.splice(at.from); items.splice(i + 1, 0, {units:rest, show:true}); touch(); draw(); selectRule(editor(i + 1), 0); }
+      else if (event.key === 'Backspace' && !item.units.length && items.length > 1) { event.preventDefault(); remove(i); }
+    });
+    show.box.addEventListener('change', () => { item.show = show.box.checked; box.classList.toggle('off', !item.show); touch(); });
     const small = (name, label, off, run, attr) => el('button', Object.assign({type:'button', class:'btn btn-text btn-icon', 'aria-label':label, disabled:off, onclick:run}, attr), icon(name));
-    box.append(el('div', {class:'art-top'}, el('b', {text:'第 ' + (i + 1) + ' 條'}), small('up', '第 ' + (i + 1) + ' 條往上移', i === 0, () => move(i, i - 1), {'data-up':''}), small('down', '第 ' + (i + 1) + ' 條往下移', i === items.length - 1, () => move(i, i + 1), {'data-down':''}), small('x', '刪除第 ' + (i + 1) + ' 條', items.length === 1, () => { items.splice(i, 1); touch(); draw(); (list.children[Math.min(i, items.length - 1)] || list).querySelector('textarea').focus(); })), text, show.node); return box;
+    box.append(el('div', {class:'art-top'}, el('b', {text:'第 ' + (i + 1) + ' 條'}), small('up', '第 ' + (i + 1) + ' 條往上移', i === 0, () => move(i, i - 1), {'data-up':''}), small('down', '第 ' + (i + 1) + ' 條往下移', i === items.length - 1, () => move(i, i + 1), {'data-down':''}), small('x', '刪除第 ' + (i + 1) + ' 條', items.length === 1, () => remove(i))), text, show.node); return box;
   }));
   draw();
-  save.addEventListener('click', () => working(save, async () => { error.textContent = ''; try { await call('saveArticles', {articles:items}); dirty = false; await settingsSaved('借用辦法已更新。'); } catch (problem) { if (!problem.login) error.textContent = problem.message; } }));
-  return [el('div', {class:'note'}, el('p', {text:'要變成紅色粗體的字，前後各加兩個星號，例如 **不得轉借**。'}), el('details', {style:'margin-top:6px'}, el('summary', {style:'cursor:pointer;font-weight:600;min-height:32px', text:'會自動換成目前規定的文字'}), el('p', {style:'margin:4px 0 8px', text:'條文裡寫大括號的部分，會跟著「系統規定」和「處罰規則」改變。'}), kv(Object.entries(settings.words).map(([key, value]) => ['{' + key + '}', String(value)])))),
-    list, el('button', {type:'button', class:'btn', style:'width:100%;margin-bottom:16px', onclick:() => { items.push({text:'', show:true}); touch(); draw(); list.lastElementChild.querySelector('textarea').focus(); }}, icon('plus'), '新增一條'), error, el('div', {class:'btns', style:'margin-top:8px'}, save)];
+  save.addEventListener('click', () => working(save, async () => {
+    error.textContent = ''; const articles = items.map(item => ({text:ruleText(item.units), show:item.show})).filter(item => item.text);
+    try { await call('saveArticles', {articles}); dirty = false; await settingsSaved('借用辦法已更新。'); } catch (problem) { if (!problem.login) error.textContent = problem.message; }
+  }));
+  return [el('div', {class:'rte-bar'}, el('div', {class:'btns'}, boldButton, tokens, undo), say),
+    el('p', {class:'hint', style:'margin:0 4px 12px'}, '粗體在同學的網頁上會變成紅色。', el('span', {class:'tok', text:'藍底的數字'}), '會跟著「系統規定」和「處罰規則」自動更新。按 Enter 新增下一條。'),
+    list, el('button', {type:'button', class:'btn', style:'width:100%;margin-bottom:16px', onclick:() => { keep(); items.push({units:[], show:true}); touch(); draw(); selectRule(editor(items.length - 1), 0); }}, icon('plus'), '新增一條'), error, el('div', {class:'btns', style:'margin-top:8px'}, save)];
 }
 // 規定欄位：時間、整數或選項。回傳每一列和目前填的值。
 function limitFields(items, onInput) {
@@ -809,7 +926,20 @@ function penaltyRuleTab() {
         actions:[{text:'再想想', run:() => {}}, {text:'儲存', kind:'btn-main', run:async box => { const result = await call('saveLimits', {limits, penalty:true}); dirty = false; box.close(); await settingsSaved(result.changes.length ? '處罰規則已更新。' : '內容和原本一樣，沒有更改。'); return false; }}]});
     } catch (problem) { if (!problem.login) error.textContent = problem.message; }
   }));
-  return [el('div', {class:'note'}, el('p', {class:'hint', text:'目前的規則'}), now), el('div', {class:'panel'}, form.rows), el('p', {class:'hint', style:'margin-bottom:12px', text:'同學看到的「記點停權」頁、通知信，以及借用辦法裡用大括號寫的數字會一起改。借用辦法裡直接打的文字，請到「借用辦法」修改。'}), error, el('div', {class:'btns', style:'margin-top:8px'}, save)];
+  return [el('div', {class:'note'}, el('p', {class:'hint', text:'目前的規則'}), now), el('div', {class:'panel'}, form.rows), el('p', {class:'hint', style:'margin-bottom:12px', text:'同學看到的「記點停權」頁、通知信，以及借用辦法裡藍底的數字會一起改。自己打的字不會跟著變，請到「借用辦法」修改。'}), error, el('div', {class:'btns', style:'margin-top:8px'}, save)];
+}
+async function folderTab() {
+  const now = await call('folders'), about = {CHECKOUT_FOLDER_ID:'這是母資料夾。每次結案會在裡面自動開一個子資料夾，例如「2026-12-24 熱舞社 B2多功能教室 18:00-20:00」。', ACTIVITY_FOLDER_ID:'同學登記時上傳的課指組核章申請單，直接存在這個資料夾裡。'}, host = el('div');
+  const draw = state => host.replaceChildren(...state.folders.map(item => {
+    const url = input({type:'url', placeholder:'https://drive.google.com/drive/folders/…'}), error = el('p', {class:'err', role:'alert'});
+    const save = el('button', {type:'button', class:'btn btn-main', text:'更換', onclick:() => working(save, async () => { error.textContent = ''; try { const next = await call('saveFolder', {key:item.key, url:url.value}); draw(next); toast(item.label + '會存到新的資料夾。'); } catch (problem) { if (!problem.login) error.textContent = problem.message; } })});
+    return el('div', {class:'panel'}, el('h3', {text:item.label}), el('p', {class:'hint', style:'margin-bottom:10px', text:about[item.key]}),
+      el('div', {class:'group-now'}, el('div', {}, el('span', {class:'hint', text:'目前存在'}), item.url ? el('b', {}, el('a', {class:'link', href:item.url, target:'_blank', rel:'noopener', text:item.name})) : el('b', {style:'color:var(--red)', text:'打不開，可能被刪除或移除了權限'}))),
+      item.open ? el('p', {class:'note warn', style:'margin-bottom:12px', text:'這個資料夾設成「知道連結的人都能看」。照片會拍到鑰匙使用表上的姓名，建議在雲端硬碟改成「限制」。'}) : null,
+      field(item.key === 'CHECKOUT_FOLDER_ID' ? '更換母資料夾' : '更換資料夾', url, '在雲端硬碟打開資料夾，複製上方的網址貼進來。資料夾要共用給 ' + state.sender + '，權限選「編輯者」。'), save, error);
+  }));
+  draw(now);
+  return [el('p', {class:'note', text:'只影響之後上傳的檔案。以前每一筆的子資料夾留在原位，後台和社團紀錄照樣看得到，所以原本的母資料夾不要刪除。'}), host];
 }
 function limitTab() {
   const error = el('p', {class:'err', role:'alert'}), save = el('button', {type:'button', class:'btn btn-main', text:'儲存系統規定', disabled:true});
@@ -818,7 +948,7 @@ function limitTab() {
     error.textContent = '';
     try { const result = await call('saveLimits', {limits:form.values()}); dirty = false; await settingsSaved(result.changes.length ? '系統規定已更新。' : '內容和原本一樣，沒有更改。'); } catch (problem) { if (!problem.login) error.textContent = problem.message; }
   }));
-  return [el('p', {class:'note', text:'改這裡，登記檢查和借用辦法裡用大括號寫的數字會一起改。場復期限、記點和停權在「處罰規則」。'}), el('div', {class:'panel'}, form.rows), error, el('div', {class:'btns', style:'margin-top:8px'}, save)];
+  return [el('p', {class:'note', text:'改這裡，登記檢查和借用辦法裡藍底的數字會一起改。場復期限、記點和停權在「處罰規則」。'}), el('div', {class:'panel'}, form.rows), error, el('div', {class:'btns', style:'margin-top:8px'}, save)];
 }
 
 // ============================================================
@@ -831,9 +961,18 @@ async function showNotify() {
 function drawNotify(now) {
   const host = $('p-notify'), error = el('p', {class:'err', role:'alert'}), save = el('button', {type:'button', class:'btn btn-main', text:'儲存通知設定', disabled:true});
   const coordination = area(now.coordination.split(',').join('\n'), 2), council = input({type:'email'}), afterUse = tick('借用結束後一小時內，提醒社團上傳場復照片', now.afterUse, '連續借同一個場地時，最後一段結束才寄。已經結案的不會寄。'), reminder = tick('場復期限當天，再提醒還沒上傳的社團', now.reminder, '每天寄一次，同一個聯絡人只收到一封。'), lineToken = input({type:'password', autocomplete:'new-password', placeholder:now.lineReady ? '已設定，結尾是 ' + now.lineTail : '尚未設定'}), target = input({placeholder:'使用原本的群組', spellcheck:'false'}), site = input({type:'url', placeholder:'https://'});
+  const events = (now.lineEvents || []).map(item => ({key:item.key, ...tick(item.name, item.on, item.note)})), weekday = el('select', {class:'select', id:'weeklyDay', style:'width:auto'}, [1, 2, 3, 4, 5, 6, 0].map(day => el('option', {value:String(day), text:'每週' + '日一二三四五六'[day], selected:day === now.weeklyDay})));
+  const free = tick('等群組有人說話時再傳，不扣則數', now.lineFree, '卡片會先排著，跟在下一則聊天後面出現。超過 12 小時沒人說話才直接傳，那次會扣則數。'), invite = input({type:'url', placeholder:'https://line.me/R/ti/g/…'}); invite.value = now.inviteUrl || '';
+  const groupName = el('b', {text:now.lineReady ? '讀取中' : '還沒設定'}), usage = el('p', {class:'hint', text:now.lineReady ? '' : '先貼上權杖並儲存，再選擇群組。'});
+  if (now.lineReady) call('lineUsage').then(u => {
+    const left = u.limit && u.used != null && u.members ? Math.max(0, Math.floor((u.limit - u.used) / u.members)) : null;
+    groupName.textContent = u.inGroup ? u.name + (u.members ? '，' + u.members + ' 人' : '') : '官方帳號不在這個群組裡，請重新選擇';
+    usage.replaceChildren(...[u.inGroup && u.members ? '直接傳一次會扣 ' + u.members + ' 則' + (u.used == null ? '' : '；這個月已用 ' + u.used + (u.limit ? ' / ' + u.limit : '') + ' 則') + (left == null ? '' : '，還能直接傳 ' + left + ' 次') + '。' : '',
+      now.lineFree && u.hook === 'none' ? '「不扣則數」目前沒有作用，因為群組訊息沒有送到這個系統。請按「選擇群組」重新連接。' : '', u.hook === 'off' ? 'LINE Developers 的「Use webhook」還沒開啟，「不扣則數」目前沒有作用。' : '', u.pending ? '有 ' + u.pending + ' 張卡片等著傳送。' : ''].filter(Boolean).map(text => el('span', {style:'display:block', text})));
+  }).catch(() => { groupName.textContent = '讀不到群組資料'; });
   council.value = now.council; target.value = now.lineTarget; site.value = now.siteUrl;
   const touch = () => { dirty = true; save.disabled = false; };
-  const store = async extra => { const result = await call('saveIntegration', Object.assign({siteUrl:site.value, coordination:coordination.value, council:council.value, afterUse:afterUse.box.checked, reminder:reminder.box.checked, lineToken:lineToken.value, lineTarget:target.value}, extra)); dirty = false; if (data) data.lineReady = result.lineReady; drawNotify(result); };
+  const store = async extra => { const result = await call('saveIntegration', Object.assign({siteUrl:site.value, coordination:coordination.value, council:council.value, afterUse:afterUse.box.checked, reminder:reminder.box.checked, lineToken:lineToken.value, lineTarget:target.value, lineEvents:events.filter(item => item.box.checked).map(item => item.key), weeklyDay:weekday.value, lineFree:free.box.checked, inviteUrl:invite.value}, extra)); dirty = false; if (data) { data.lineReady = result.lineReady; data.lineEvents = (result.lineEvents || []).filter(item => item.on).map(item => item.key); } drawNotify(result); };
   save.addEventListener('click', () => working(save, async () => { error.textContent = ''; try { await store(); toast('通知設定已儲存。'); } catch (problem) { if (!problem.login) error.textContent = problem.message; } }));
   // 測試只會用已經存好的設定
   const test = (button, message, run) => working(button, async () => { message.textContent = ''; if (dirty) { message.textContent = '請先儲存設定再測試。'; return; } try { await run(); } catch (problem) { if (!problem.login) message.textContent = problem.message; } });
@@ -846,21 +985,53 @@ function drawNotify(now) {
     el('div', {class:'panel'}, el('h3', {style:'margin-bottom:12px', text:'同學使用的網址'}), field('入口網址（可不填）', site, '有另外架入口網頁時填在這裡，提醒信會附這個網址。沒有填就用 Apps Script 的部署網址。')),
     el('div', {class:'panel'}, el('h3', {style:'margin-bottom:12px', text:'Email'}), field('協調通知收件人', coordination, '社團發起協調，或借用改成協調中時會收到信。一行一個，最多 10 個。'), field('每日彙整收件人', council, '每天中午自動核准後，寄一封名單到這裡。'), afterUse.node, reminder.node,
       el('div', {class:'label', style:'margin-top:8px', text:'寄測試信'}), el('div', {class:'btns'}, el('div', {style:'flex:1 1 200px'}, mailTo), el('button', {type:'button', class:'btn', text:'寄出', onclick:event => test(event.currentTarget, mailError, async () => { await call('testEmail', {to:mailTo.value}); toast('測試信已寄出，請到信箱確認。'); })})), mailError),
-    el('div', {class:'panel'}, el('h3', {style:'margin-bottom:4px', text:'LINE 群組通知'}), el('p', {class:'hint', style:'margin-bottom:14px', text:'登記、核准、退回、取消、結案和記點時，會傳到議會的 LINE 群組。'}),
-      field('Channel access token', lineToken, '在 LINE Developers 的 Messaging API 頁面。' + (now.lineReady ? '不更換就留空白。' : '')), field('群組 ID', target, 'C 開頭加 32 個英數字。留空白會維持目前的群組。'),
-      el('div', {class:'btns'}, el('button', {type:'button', class:'btn', text:'傳測試訊息到群組', disabled:!now.lineReady, onclick:event => test(event.currentTarget, lineError, async () => { await call('testLine'); toast('測試訊息已送出，請到 LINE 群組確認。'); })}), el('button', {type:'button', class:'btn', text:'換群組，但不知道 ID', onclick:() => findGroup(target, touch)}),
+    el('div', {class:'panel'}, el('h3', {style:'margin-bottom:4px', text:'LINE 群組通知'}), el('p', {class:'hint', style:'margin-bottom:14px', text:'群組裡的人都看得到。卡片不會放聯絡人、Email、原因和管理後台的連結。'}),
+      field('Channel access token', lineToken, '在 LINE Developers 的 Messaging API 頁面。' + (now.lineReady ? '不更換就留空白。' : '')),
+      el('div', {class:'group-now'}, el('div', {}, el('span', {class:'hint', text:'傳到'}), groupName, usage), el('button', {type:'button', class:'btn', text:'選擇群組', onclick:event => test(event.currentTarget, lineError, async () => findGroup(target, free.box, touch, groupName))})),
+      el('details', {class:'fold', style:'margin-bottom:18px'}, el('summary', {text:'直接填群組 ID'}), el('div', {class:'fold-in'}, field('群組 ID', target, 'C 開頭加 32 個英數字。用「選擇群組」會自動填入。'), now.hookBefore ? el('p', {class:'hint'}, '群組訊息原本送到 ' + now.hookBefore + '。 ', el('button', {type:'button', class:'btn btn-text', text:'改回原本的設定', onclick:() => modal({title:'改回原本的設定？', focus:false, body:el('p', {text:'群組訊息會改送回 ' + now.hookBefore + '，原本的機器人會恢復運作。「不扣則數」會關閉，卡片改成直接傳。'}), actions:[{text:'先不要', run:() => {}}, {text:'改回去', kind:'btn-main', run:async () => { drawNotify(await call('hookRestore')); toast('已改回原本的設定。'); }}]})})) : null)),
+      el('div', {class:'label', text:'哪些事要傳到 LINE 群組'}), events.map(item => item.node), el('div', {style:'display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 14px'}, el('label', {for:'weeklyDay', text:'每週違規狀況傳送時間'}), weekday, el('span', {class:'hint', text:'上午 9 點多'})),
+      el('div', {class:'label', text:'傳送方式'}), free.node,
+      field('群組邀請連結（可不填）', invite, '填了以後，同學送出登記時會看到「加入 LINE 群組」，通知信也會附上。連結不會放在公開的網頁上。'),
+      el('div', {class:'btns'}, [['coordination', '預覽場地協調'], ['weekly', '預覽每週違規狀況']].map(([kind, text]) => el('button', {type:'button', class:'btn', text, onclick:event => test(event.currentTarget, lineError, () => previewCard(kind, text, now.lineReady))})),
         now.lineReady ? el('button', {type:'button', class:'btn btn-text red', text:'停用 LINE', onclick:() => modal({title:'停用 LINE 通知？', focus:false, body:el('p', {text:'會刪除已存的權杖。之後要恢復，需要重新貼上。Email 不受影響。'}), actions:[{text:'保留', run:() => {}}, {text:'停用', kind:'btn-stop', run:async () => { await store({removeLine:true}); toast('已停用 LINE 通知。'); }}]})}) : null), lineError));
   form.addEventListener('input', touch);
-  host.replaceChildren(head('notify', '通知', '設定誰會收到信，以及議會 LINE 群組的通知。'), el('div', {class:'panel'}, el('h3', {style:'margin-bottom:12px', text:'目前狀態'}), status), form, error, el('div', {class:'btns', style:'margin-top:8px'}, save));
+  host.replaceChildren(head('notify', '通知', '設定誰會收到信，以及哪些事要傳到 LINE 群組。'), el('div', {class:'panel'}, el('h3', {style:'margin-bottom:12px', text:'目前狀態'}), status), form, error, el('div', {class:'btns', style:'margin-top:8px'}, save));
 }
-function findGroup(target, touch) {
-  const result = el('div'), step = text => el('li', {style:'margin-bottom:8px', text});
-  let code = '';
-  const box = modal({title:'取得 LINE 群組 ID', focus:false, body:[
-    el('div', {class:'note warn'}, el('b', {text:'先確認這個官方帳號沒有接別的系統'}), el('p', {text:'一個官方帳號只能設一個 Webhook 網址。如果它已經是聊天機器人在用的，改網址會讓機器人停止回覆。那種情況請向機器人的管理者要群組 ID，不要用這個方法。'})),
-    el('ol', {style:'list-style:decimal;padding-left:22px'}, step('把官方帳號加進新的 LINE 群組。'), step('在 Apps Script 另外新增一個部署，「誰可以存取」選「任何人」，複製它的 /exec 網址。只限學校帳號的部署收不到 LINE 的訊息。'), step('到 LINE Developers 的 Messaging API，把 Webhook URL 改成這個網址，並開啟「Use webhook」。按 Verify 出現 302 是正常的。'), step('按下面的「產生代碼」，10 分鐘內在群組裡傳出那串代碼。'), step('回來按「檢查」。完成後把 Webhook 改回來，並封存剛才新增的部署。')), result],
-    actions:[{text:'產生代碼', kind:'btn-main', run:async () => { code = (await call('groupCodeStart')).code; result.replaceChildren(el('div', {class:'note', style:'margin:8px 0 0'}, '在群組傳這串文字：', el('b', {class:'num', style:'font-size:24px;display:block;user-select:all', text:code}))); return false; }},
-      {text:'檢查', run:async () => { if (!code) throw new Error('請先按「產生代碼」，再到群組傳出代碼。'); const id = (await call('groupCodeCheck')).groupId; if (!id) throw new Error('還沒收到代碼。請確認官方帳號在群組裡、Webhook 已開啟，再試一次。'); target.value = id; touch(); box.close(); toast('已填入新的群組 ID，請按「儲存通知設定」。'); return false; }}]});
+// 選擇群組：後台只是等 LINE 告訴系統「哪個群組有動靜」，不會在群組傳任何東西。
+async function findGroup(target, freeBox, touch, label) {
+  const list = el('div'), note = el('div'), found = new Map(); let open = true, box = null;
+  const pick = group => { open = false; target.value = group.id; freeBox.checked = true; label.textContent = group.name + (group.members ? '，' + group.members + ' 人' : ''); touch(); box.close(); toast('已選「' + group.name + '」，請按「儲存通知設定」。'); };
+  const draw = () => list.replaceChildren(...[...found.values()].map(group => el('button', {type:'button', class:'btn group-pick', onclick:() => pick(group)}, el('b', {text:group.name}), el('span', {class:'hint', text:group.members ? group.members + ' 人' : ''}))));
+  const wait = async () => {
+    const until = Date.now() + 10 * 60 * 1000;
+    while (open && box.node.isConnected && Date.now() < until) {
+      try { (await call('groupList')).groups.forEach(group => found.set(group.id, group)); draw(); if (found.size) note.querySelector('.loading')?.replaceWith(el('p', {class:'hint', style:'margin:12px 0 6px', text:'沒看到要找的群組？等那個群組有人說話，就會出現。'})); } catch (error) { if (error.login) return; }
+      await new Promise(done => setTimeout(done, 4000));
+    }
+    if (open && box.node.isConnected) note.replaceChildren(el('p', {class:'err', text:'等了 10 分鐘。請關掉再按一次「選擇群組」。'}));
+  };
+  const start = async replace => {
+    const result = await call('groupFind', {url:window.VENUE_API || '', replace});
+    if (result.state === 'other') { note.replaceChildren(el('div', {class:'note warn'}, el('b', {text:'這個官方帳號的訊息目前送到 ' + result.host}), el('p', {text:'它可能是正在使用的聊天機器人。改由場地系統接收後，那個機器人會停止回覆，之後可以在「直接填群組 ID」裡改回來。如果不能停，請向機器人的管理者要群組 ID，直接填入。'})), el('button', {type:'button', class:'btn', style:'margin-top:12px', text:'改由場地系統接收', onclick:event => working(event.currentTarget, async () => { try { await start(true); } catch (error) { box.error(error.message); } })})); return; }
+    if (result.state === 'off') { note.replaceChildren(el('div', {class:'note warn'}, el('b', {text:'還差一個開關'}), el('p', {text:'請到 LINE Developers 的 Messaging API 頁面，開啟「Use webhook」，再按下面的按鈕。'})), el('button', {type:'button', class:'btn', style:'margin-top:12px', text:'開好了，再檢查一次', onclick:event => working(event.currentTarget, async () => { try { await start(); } catch (error) { box.error(error.message); } })})); return; }
+    note.replaceChildren(el('ul', {class:'dots'}, el('li', {text:'官方帳號已經在群組裡：等群組有人照常聊天，就會出現在下面。'}), el('li', {text:'還沒加進去：現在邀請官方帳號進群組，馬上就會出現。'})), el('p', {class:'hint', text:'系統只看是哪個群組，不會讀取或保存聊天內容。'}), el('div', {class:'loading'}, el('span', {class:'spin'}), '等待群組出現')); wait();
+  };
+  box = modal({title:'選擇 LINE 群組', focus:false, body:[el('p', {style:'margin-bottom:10px', text:'不用在群組裡傳任何東西。'}), note, list, el('details', {class:'fold', style:'margin-top:16px'}, el('summary', {text:'邀請不進去，或一直沒出現'}), el('ul', {class:'dots fold-in'}, el('li', {text:'到 LINE Developers 的 Messaging API 頁面，開啟「Allow bot to join group chats」。預設是關的。'}), el('li', {text:'一個群組只能有一個官方帳號。已經有別的官方帳號時，要先請它離開。'}), el('li', {text:'LINE 社群（OpenChat）不能加入官方帳號，只有一般群組可以。'}), el('li', {text:'剛接上時，LINE 最多要 1 分鐘才會生效。'})))]});
+  try { await start(); } catch (error) { box.close(); throw error; }
+}
+// 把 LINE 卡片畫在後台。只支援這個系統會用到的元件。
+function drawFlex(node, parent) {
+  const gap = {xs:'2px', sm:'4px', md:'8px', lg:'12px', xl:'16px'}, size = {xs:'13px', sm:'14px', md:'16px', lg:'19px', xl:'22px', xxl:'29px'}, row = parent && parent !== 'vertical', flex = row ? node.flex === 0 ? 'flex:none;' : 'flex:' + (node.flex || 1) + ' 1 0;min-width:0;' : '';
+  if (node.type === 'text') return el('div', {style:flex + 'white-space:' + (node.wrap ? 'pre-wrap' : 'nowrap') + ';overflow-wrap:anywhere;line-height:1.45;font-size:' + (size[node.size] || '16px') + ';color:' + (node.color || '#000') + ';font-weight:' + (node.weight === 'bold' ? 700 : 400) + ';text-align:' + (node.align || 'start'), text:node.text});
+  if (node.type === 'separator') return el('div', {style:'height:1px;background:' + (node.color || '#ddd')});
+  if (node.type === 'button') return el('div', {style:'border-radius:8px;padding:8px;text-align:center;font-weight:600;font-size:15px;' + (node.style === 'primary' ? 'color:#fff;background:' + node.color : 'color:' + node.color), text:node.action.label});
+  const across = node.layout !== 'vertical';
+  return el('div', {style:flex + 'display:flex;flex-direction:' + (across ? 'row' : 'column') + (node.layout === 'baseline' ? ';align-items:baseline' : '') + ';gap:' + (gap[node.spacing] || '0') + ';padding:' + (node.paddingAll || '0') + (node.paddingTop ? ';padding-top:' + node.paddingTop : '') + (node.backgroundColor ? ';background:' + node.backgroundColor : '') + (node.justifyContent ? ';justify-content:' + node.justifyContent : '')}, node.contents.map(child => drawFlex(child, node.layout)));
+}
+async function previewCard(kind, title, ready) {
+  const {bubble, valid} = await call('linePreview', {kind}), card = el('div', {class:'line-card'}, ['header', 'body', 'footer'].filter(key => bubble[key]).map(key => drawFlex(bubble[key])));
+  modal({title, focus:false, body:[el('div', {class:'line-bg'}, card), el('p', {class:valid === false ? 'err' : 'hint', style:'margin-top:10px', text:(valid ? 'LINE 已確認格式正確。' : valid === false ? 'LINE 說格式有問題，請把這個畫面傳給系統維護者。' : '') + '這是預覽，沒有傳到群組。手機上的字體會略有不同。' + (kind === 'weekly' ? '' : '內容是示範資料。')})],
+    actions:[{text:'關閉', run:() => {}}].concat(kind === 'weekly' && ready ? [{text:'傳到群組', kind:'btn-main', run:async box => { box.close(); modal({title:'把這週的違規狀況傳到群組？', focus:false, body:el('p', {text:'群組裡的人都會看到。每週也會自動傳一次。'}), actions:[{text:'先不要', run:() => {}}, {text:'傳到群組', kind:'btn-main', run:async () => { const r = await call('lineSendWeekly'); toast(r.queued ? '已排入，群組有人說話時就會傳出。' : '已傳到群組。'); }}]}); return false; }}] : [])});
 }
 
 // ============================================================
