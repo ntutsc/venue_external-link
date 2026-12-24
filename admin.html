@@ -171,8 +171,24 @@ input[type=date].input, input[type=time].input { -webkit-appearance:none; appear
 .bar b { flex:1; white-space:nowrap; }
 .all { display:flex; align-items:center; gap:8px; font-weight:600; min-height:44px; padding:0 4px; cursor:pointer; }
 .all input { width:22px; height:22px; margin:0; accent-color:var(--blue); }
-.pen-nums { display:flex; gap:22px; color:var(--ink-2); font-size:15px; margin:4px 0 2px; }
-.pen-nums b { display:inline; font-size:24px; line-height:1.1; color:var(--ink); margin:0 2px 0 6px; }
+.tl { margin-top:12px; }
+.tl h4 { display:flex; align-items:baseline; gap:8px; margin:0 0 8px; font-size:15px; }
+.tl h4 span { font-weight:400; color:var(--ink-2); }
+.tl ol { list-style:none; margin:0 0 14px; padding:0; }
+.tl li { position:relative; display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:0 0 16px 26px; font-size:15px; overflow-wrap:anywhere; }
+.tl li:last-child { padding-bottom:4px; }
+.tl li::before { content:""; position:absolute; left:2px; top:6px; width:12px; height:12px; border-radius:50%; border:3px solid var(--line-strong); background:var(--card); z-index:1; }
+.tl li::after { content:""; position:absolute; left:7px; top:14px; bottom:-8px; width:2px; background:var(--line); }
+.tl li:last-child::after { display:none; }
+.tl li.due::before { border-color:var(--amber); background:var(--amber); }
+.tl li.done::before { border-color:var(--green); }
+.tl li.stop::before { left:0; width:16px; height:16px; border-radius:4px; border-color:var(--red); background:var(--red); }
+.tl li b { display:block; line-height:1.5; }
+.tl li.stop b { color:var(--red); }
+.tl li p { color:var(--ink-2); font-size:14px; }
+.tl li .state { font-weight:600; color:var(--amber); }
+.tl li.done .state { color:var(--green); }
+.tl .btn { flex:none; margin:-8px 0 -10px; }
 .item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:center; border-top:1px solid var(--line); padding:10px 0; font-size:15px; overflow-wrap:anywhere; }
 .item b { display:block; }
 .grp { font-size:14px; font-weight:700; color:var(--ink-2); background:var(--sunken); padding:8px 14px; border-top:1px solid var(--line); }
@@ -625,11 +641,10 @@ async function showPenalty() {
       if (!rows.length) { list.replaceChildren(empty(search.value ? '這個單位沒有記點' : '目前沒有單位被記點')); return; }
       list.replaceChildren(...rows.map(r => {
         const items = byClub.get(r.club) || [], waiting = due(r);
-        return el('article', {class:'panel'}, el('div', {class:'panel-head', style:'margin-bottom:0'}, el('h3', {text:r.club}), stopped(r) ? tag('停權中', 'overdue') : r.totalPoints ? tag('已有記點', 'pending') : tag('待場復', 'todo')),
-          el('div', {class:'pen-nums'}, el('span', {}, data.words['本期'], el('b', {class:'num', text:String(r.points)}), '點'), el('span', {}, '累計', el('b', {class:'num', text:String(r.totalPoints)}), '點')),
-          stopped(r) ? el('p', {style:'font-weight:600;color:var(--red);margin-bottom:8px', text:r.manualSuspension ? '手動停權。要解除，請到試算表的「違規紀錄」修改。' : '恢復借用：' + String(r.suspensionUntil).slice(0, 16)}) : null,
-          waiting ? el('p', {class:'hint', style:'margin-bottom:8px', text:'還有 ' + waiting + ' 筆借用沒有完成場復，請到「場復」處理。'}) : null,
-          items.map(item => el('div', {class:'item'}, el('div', {}, el('b', {text:item.at + '，' + item.points + ' 點'}), item.reason || '逾期未完成場復', item.manual ? el('span', {class:'hint', text:'（手動記點）'}) : null), el('button', {type:'button', class:'btn btn-text red', text:'更正', 'aria-label':'更正 ' + item.club + ' ' + item.at + ' 的記點', onclick:() => fixPenalty(item)}))),
+        return el('article', {class:'panel'}, el('div', {class:'panel-head', style:'margin-bottom:0'}, el('h3', {text:r.club}), stopped(r) ? tag('停權中', 'overdue') : tag(data.words['本期'] + ' ' + r.points + ' 點', r.points ? 'pending' : '')),
+          el('p', {style:'margin-top:4px'}, stopped(r) ? el('b', {style:'display:inline;color:var(--red)', text:r.manualSuspension ? '手動停權。要解除，請到試算表的「違規紀錄」修改。' : timeText(r.suspensionUntil) + ' 恢復借用。'}) : r.points ? (data.limits.suspendCount > r.points ? '再 ' + (data.limits.suspendCount - r.points) + ' 點會停權 ' + data.limits.suspendDays + ' 天。' : '停權期間已結束。') : null,
+            waiting ? '還有 ' + waiting + ' 次借用沒有完成場復，請到「場復」處理。' : null),
+          items.length ? timeline(r, items) : null,
           !items.length && r.totalPoints ? el('p', {class:'hint', text:'明細每小時更新一次；如果是舊分頁「違規紀錄」的資料，請在試算表修改。'}) : null);
       }));
     };
@@ -638,6 +653,31 @@ async function showPenalty() {
     host.replaceChildren(head('penalty', count ? count + ' 個單位停權中' : '沒有單位停權中', useWords(PENALTY_TEXT, data.words) + '其他違規在這裡手動記。'),
       el('div', {class:'panel-head'}, el('div', {style:'flex:1 1 220px'}, search), el('button', {type:'button', class:'btn btn-main', onclick:addPenalty}, icon('plus'), '手動記點'), el('button', {type:'button', class:'btn', text:'修改處罰規則', onclick:() => { settingTab = 'penaltyRules'; go('settings'); }})), list);
   } catch (error) { failed(host, error, showPenalty); }
+}
+// 記點時間軸：一次記點一個點，依累計期間分段，停權起訖標在觸發的那一次上面。
+const timeText = value => { const m = String(value || '').match(/^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}:\d{2})/); return m ? (m[1] === todayTW().slice(0, 4) ? '' : m[1] + '/') + Number(m[2]) + '/' + Number(m[3]) + ' ' + m[4] : String(value || ''); };
+function periodLabel(at) {
+  const y = Number(at.slice(0, 4)), m = Number(at.slice(5, 7));
+  if (data.limits.period === '每學期') return m >= 8 ? (y - 1911) + ' 學年度上學期' : m === 1 ? (y - 1912) + ' 學年度上學期' : (y - 1912) + ' 學年度下學期';
+  return y + ' 年 ' + m + ' 月';
+}
+function timeline(r, items) {
+  const sorted = items.slice().sort((a, b) => b.at.localeCompare(a.at)), stops = r.suspensions || [], box = el('div', {class:'tl'}), mark = t => { const m = String(t).trim().match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
+  const draw = max => {
+    const kids = []; let label = '', list = null;
+    sorted.slice(0, max).forEach((item, i) => {
+      const name = periodLabel(item.at), m = item.reason.match(/^逾期未完成場復（(.+)，(\d{4}\/\d{2}\/\d{2})，(\d{1,2}:\d{2})\s*[-–—～~]\s*(\d{1,2}:\d{2})）$/);
+      if (name !== label) { label = name; list = el('ol'); kids.push(el('h4', {}, name, el('span', {text:sorted.filter(x => periodLabel(x.at) === name).reduce((sum, x) => sum + x.points, 0) + ' 點'})), list); }
+      if (sorted.findIndex(x => x.at === item.at) === i) stops.filter(x => x.from === item.at).forEach(x => list.append(el('li', {class:'stop'}, el('div', {}, el('b', {text:'累計滿 ' + data.limits.suspendCount + ' 點，停權'}), el('p', {text:timeText(x.from) + ' 到 ' + timeText(x.until)})))));
+      const mine = m ? (r.overdueBookings || []).filter(b => { const t = b.time.split(/[-–—～~]/).map(mark); return b.location === m[1] && b.date === m[2] && t[0] >= mark(m[3]) && t[1] <= mark(m[4]); }) : [], waiting = mine.some(b => b.status === '未完成場復');
+      list.append(el('li', {class:waiting ? 'due' : mine.length ? 'done' : ''}, el('div', {}, el('b', {text:m ? fullDay(m[2].replace(/\//g, '-')) + ' ' + m[3] + '–' + m[4] + '，' + venueName(m[1]) : item.reason || '逾期未完成場復'}),
+        el('p', {text:timeText(item.at) + ' 記 ' + item.points + ' 點，' + (item.manual ? '手動記點' : '逾期未場復')}), mine.length ? el('p', {class:'state', text:waiting ? '照片還沒補交' : '照片已補交，點數保留'}) : null),
+        el('button', {type:'button', class:'btn btn-text red', text:'更正', 'aria-label':'更正 ' + item.club + ' ' + item.at + ' 的記點', onclick:() => fixPenalty(item)})));
+    });
+    if (sorted.length > max) kids.push(el('button', {type:'button', class:'btn', style:'width:100%;margin:0', text:'再看更早的 ' + (sorted.length - max) + ' 次', onclick:() => draw(999)}));
+    box.replaceChildren(...kids);
+  };
+  draw(sorted.length === 4 ? 4 : 3); return box;
 }
 function unitOptions() { const groups = new Map(); data.units.filter(u => u.enabled).forEach(u => { if (!groups.has(u.category)) groups.set(u.category, []); groups.get(u.category).push(u); }); return groups; }
 function addPenalty() {

@@ -278,14 +278,15 @@ details.fold[open] > summary::after { transform:rotate(-135deg) translate(-2px,-
 .pick small span { display:inline-block; white-space:nowrap; margin-right:8px; }
 
 /* ---------- 社團紀錄 ---------- */
-.sum { display:grid; grid-template-columns:repeat(2,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; margin-bottom:16px; }
+.sum { display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; margin-bottom:16px; }
 .sum div { background:var(--card); padding:12px 16px; }
 .sum dt { font-size:14px; color:var(--ink-2); }
 .sum dd { font-size:32px; line-height:1.15; }
 .sum dd small { font-size:16px; margin-left:3px; color:var(--ink-2); font-family:inherit; }
 .sum .hot dd { color:var(--red); }
 .filters { display:grid; gap:12px; margin-bottom:16px; }
-.filters .two { grid-template-columns:1fr 1fr; gap:10px; }
+.filters .two { gap:12px; }
+.layer { display:grid; gap:14px; }
 .filters label { font-size:14px; font-weight:600; display:block; margin-bottom:4px; }
 .month { font-size:16px; font-weight:700; margin:22px 4px 8px; display:flex; align-items:baseline; gap:8px; }
 .month span { color:var(--ink-2); font-weight:400; font-size:14px; }
@@ -312,12 +313,51 @@ details.fold[open] > summary::after { transform:rotate(-135deg) translate(-2px,-
 .pen.stop { border-color:var(--red); }
 .pen-top { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:start; }
 .pen-top h3 { font-size:17px; line-height:1.4; }
-.pen-nums { display:flex; gap:24px; margin:8px 0 12px; color:var(--ink-2); font-size:15px; }
-.pen-nums b { font-size:26px; line-height:1.1; color:var(--ink); margin:0 2px 0 6px; }
-.pen-item { padding:10px 0; border-top:1px solid var(--line); font-size:15px; overflow-wrap:anywhere; }
-.pen-item:first-of-type { border-top:0; }
-.pen-item b { display:block; }
-.pen h4 { margin:8px 0 2px; font-size:14px; color:var(--ink-2); }
+.pen-say { margin:2px 0 14px; color:var(--ink-2); font-size:15px; }
+.pen-say b { color:var(--ink); }
+.pen.stop .pen-say b { color:var(--red); }
+.tl h4 { display:flex; align-items:baseline; gap:8px; margin:0 0 8px; font-size:15px; }
+.tl h4 span { font-weight:400; color:var(--ink-2); }
+.tl ol { list-style:none; margin:0 0 14px; }
+.tl li { position:relative; padding:0 0 16px 26px; font-size:15px; overflow-wrap:anywhere; }
+.tl li:last-child { padding-bottom:4px; }
+.tl li::before { content:""; position:absolute; left:2px; top:6px; width:12px; height:12px; border-radius:50%; border:3px solid var(--line-strong); background:var(--card); z-index:1; }
+.tl li::after { content:""; position:absolute; left:7px; top:14px; bottom:-8px; width:2px; background:var(--line); }
+.tl li:last-child::after { display:none; }
+.tl li.due::before { border-color:var(--amber); background:var(--amber); }
+.tl li.done::before { border-color:var(--green); }
+.tl li.stop::before { left:0; width:16px; height:16px; border-radius:4px; border-color:var(--red); background:var(--red); }
+.tl li b { display:block; line-height:1.5; }
+.tl li.stop b { color:var(--red); }
+.tl li p { color:var(--ink-2); font-size:14px; }
+.tl li .state { display:flex; flex-wrap:wrap; align-items:center; gap:0 6px; font-weight:600; font-size:14px; color:var(--amber); }
+.tl li.done .state { color:var(--green); min-height:26px; }
+.tl .btn-text { padding:9px 8px; font-size:15px; margin:-8px 0; }
+
+/* ---------- 選期間 ---------- */
+.range-btn { width:100%; justify-content:flex-start; text-align:left; min-height:48px; padding:8px 12px; font-weight:400; }
+.range-btn b { font-weight:600; white-space:nowrap; }
+.range-btn span { color:var(--ink-2); font-size:15px; }
+.range-btn .ico { color:var(--ink-2); }
+.cal-say { margin:16px 0 8px; font-weight:600; text-align:center; }
+.cal-box { position:relative; }
+.cal-box > .btn { position:absolute; top:0; left:0; z-index:1; width:44px; padding:0; }
+.cal-box > .btn + .btn { left:auto; right:0; }
+.cals { display:grid; gap:20px 28px; }
+.cals h4 { margin:0 0 4px; font-size:17px; line-height:44px; text-align:center; }
+.cals table { width:100%; border-collapse:collapse; table-layout:fixed; }
+.cals th { text-align:center; font-size:13px; font-weight:400; color:var(--ink-2); padding:4px 0; }
+.cals td { padding:1px 0; }
+.cals td button { position:relative; display:block; width:100%; height:44px; padding:0; border:0; background:none; font:500 18px/44px var(--num); color:var(--ink); }
+.cals td button:hover { background:var(--blue-soft); }
+.cals td .today { text-decoration:underline; text-underline-offset:4px; font-weight:700; }
+.cals td .in { background:var(--blue-soft); }
+.cals td .end, .cals td .end:hover { background:var(--blue); color:#fff; }
+.cals td .first { border-radius:var(--r) 0 0 var(--r); }
+.cals td .last { border-radius:0 var(--r) var(--r) 0; }
+.cals td .first.last { border-radius:var(--r); }
+.cals td .has::after { content:""; position:absolute; left:50%; bottom:5px; width:5px; height:5px; margin-left:-2.5px; border-radius:50%; background:var(--amber); }
+.cals td .end.has::after { background:#fff; }
 
 /* ---------- 對話框 ---------- */
 .swal2-popup { border-radius:var(--r-lg) !important; font-family:inherit; color:var(--ink) !important; }
@@ -360,7 +400,9 @@ details.fold[open] > summary::after { transform:rotate(-135deg) translate(-2px,-
   .slot-grid > :first-child { grid-column:auto; }
   .gen { grid-template-columns:repeat(3,1fr); }
   .shot-in.has { grid-template-columns:200px minmax(0,1fr); align-items:start; }
-  .sum { grid-template-columns:repeat(4,1fr); }
+  .layer { grid-template-columns:minmax(0,1fr) minmax(0,2fr); }
+  .filters .two { grid-template-columns:minmax(0,2fr) minmax(0,1fr); }
+  .cals.two-up { grid-template-columns:1fr 1fr; }
   .shots { grid-template-columns:repeat(4,minmax(0,1fr)); }
   .gate { grid-template-columns:minmax(0,1fr) auto; align-items:end; }
 }
@@ -510,10 +552,10 @@ details.fold[open] > summary::after { transform:rotate(-135deg) translate(-2px,-
 
   <!-- 記點停權 -->
   <section class="page" id="p-penalty" aria-labelledby="h-penalty"><div class="narrow">
-    <div class="page-head"><h2 id="h-penalty" tabindex="-1">記點停權</h2><p data-tpl="{累計期間}累計 {停權門檻}，自{停權起點}時起停止借用所有空間 {停權天數} 天（{停權時數} 小時）。"></p></div>
+    <div class="page-head"><h2 id="h-penalty" tabindex="-1">記點停權</h2><p data-tpl="{累計期間}累計 {停權門檻}，自{停權起點}時起停止借用所有空間 {停權天數} 天（{停權時數} 小時）。每{期}分開計算，之前的點數不會加進來。"></p></div>
     <div class="field"><label for="penaltySearch">搜尋單位</label><input class="input" type="search" id="penaltySearch" placeholder="輸入單位名稱" autocomplete="off"></div>
     <div id="penaltyBody" aria-live="polite"></div>
-    <details class="fold" style="margin-top:16px"><summary>點數怎麼算</summary><div class="fold-in hint" data-tpl="借用{場復期限} 前未完成場復及照片上傳，同一單位、同一天、同一場地的連續時段合併記 {逾期點數} 點；不同場地或不連續時段分別記點。跨{期}不提前解除停權。累計記點保留供查詢，停權仍按各{期間}分別計算。"></div></details>
+    <details class="fold" style="margin-top:16px"><summary>點數怎麼算</summary><div class="fold-in hint" data-tpl="借用{場復期限} 前未完成場復及照片上傳，同一單位、同一天、同一場地的連續時段合併記 {逾期點數} 點；不同場地或不連續時段分別記點。跨{期}不提前解除停權。時間軸會保留所有紀錄供查詢，停權只看同一{期}的點數。"></div></details>
   </div></section>
 </main>
 
@@ -629,25 +671,34 @@ function go(page, options) {
 }
 
 // ============================================================
-// 單位選擇器：打字搜尋，或展開依類別挑選
+// 單位選擇器：打字搜尋，或展開依類別挑選。layered＝多一個「類別」欄位，先選類別再選單位。
 // ============================================================
 let unitCatalog = [], lastUnit = null;
 const pickers = {};
 let pickerSeq = 0;
-function unitPicker(host, labelText, onPick) {
+function unitPicker(host, labelText, onPick, layered) {
   const id = 'unit' + (++pickerSeq);
   const input = el('input', {class:'input', id, type:'text', role:'combobox', autocomplete:'off', 'aria-expanded':'false', 'aria-autocomplete':'list', 'aria-controls':id + 'L', 'aria-describedby':id + 'E', placeholder:'輸入社團或系學會名稱'});
   const toggle = el('button', {type:'button', 'aria-label':'展開單位清單', tabindex:'-1'}, icon('down'));
   const list = el('div', {class:'unit-list', id:id + 'L', role:'listbox', 'aria-label':labelText}); list.hidden = true;
   const error = el('p', {class:'err', id:id + 'E'});
-  host.replaceChildren(el('label', {for:id, text:labelText}), el('div', {class:'unit'}, el('div', {class:'unit-box'}, input, toggle), list), error);
+  const field = [el('label', {class:'label', for:id, text:labelText}), el('div', {class:'unit'}, el('div', {class:'unit-box'}, input, toggle), list), error];
+  const group = layered ? el('select', {class:'select', id:id + 'G', onchange:() => { if (api.value && group.value && api.value.category !== group.value) api.set(null); else if (!api.value) input.value = ''; hint(); }}) : null;
+  const inGroup = u => !group || !group.value || u.category === group.value;
+  const hint = () => { if (group) input.placeholder = group.value ? '從 ' + unitCatalog.filter(inGroup).length + ' 個單位裡選' : '輸入名稱，或點開挑選'; };
+  if (group) host.replaceChildren(el('div', {class:'layer'}, el('div', {}, el('label', {class:'label', for:id + 'G', text:'類別'}), group), el('div', {}, field))); else host.replaceChildren(...field);
   let options = [], at = -1;
   const api = {
     value:null, input,
     set(unit, quiet) {
       api.value = unit; input.value = unit ? unit.name : ''; api.error('');
+      if (group && unit) { api.fill(); group.value = unit.category; }
       if (unit) lastUnit = unit;
       if (!quiet && onPick) onPick(unit);
+    },
+    fill() { // 名冊讀到之後，把類別放進第一層
+      if (!group) return; const now = group.value;
+      group.replaceChildren(el('option', {value:'', text:'全部類別'}), ...[...new Set(unitCatalog.map(u => u.category))].map(c => el('option', {value:c, text:c + '（' + unitCatalog.filter(u => u.category === c).length + '）'}))); group.value = now; hint();
     },
     error(text) { error.textContent = text; input.classList.toggle('bad', !!text); if (text) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid'); }
   };
@@ -658,10 +709,10 @@ function unitPicker(host, labelText, onPick) {
   }
   function open(all) {
     const query = all ? '' : normalize(input.value);
-    const found = unitCatalog.filter(u => !query || normalize(u.name).includes(query) || normalize(u.category).includes(query));
+    const found = unitCatalog.filter(u => inGroup(u) && (!query || normalize(u.name).includes(query) || normalize(u.category).includes(query)));
     list.replaceChildren(); options = [];
     if (!unitCatalog.length) list.append(el('div', {class:'none', text:'單位名冊載入中，請稍候。'}));
-    else if (!found.length) list.append(el('div', {class:'none', text:'找不到這個單位。請換個關鍵字，或清空後從清單挑選。'}));
+    else if (!found.length) list.append(el('div', {class:'none', text:group && group.value ? '這個類別裡找不到，請換個關鍵字或類別。' : '找不到這個單位。請換個關鍵字，或清空後從清單挑選。'}));
     [...new Set(found.map(u => u.category))].forEach(category => {
       list.append(el('div', {class:'grp', role:'presentation', text:category}));
       found.filter(u => u.category === category).forEach(unit => {
@@ -690,10 +741,11 @@ function unitPicker(host, labelText, onPick) {
   });
   toggle.addEventListener('mousedown', event => event.preventDefault());
   toggle.addEventListener('click', () => { if (list.hidden) { input.focus(); open(true); } else close(); });
+  api.fill();
   return api;
 }
 async function loadUnits() {
-  try { unitCatalog = JSON.parse(await rpc('getUnitCatalog')); }
+  try { unitCatalog = JSON.parse(await rpc('getUnitCatalog')); pickers.records.fill(); }
   catch (error) { console.error(error); if (String(error.message) !== 'NO_BACKEND') say('單位名冊無法載入', '請重新整理。若持續發生，請洽管理者確認安全設定。'); }
 }
 
@@ -1209,7 +1261,9 @@ function showExample() {
 // ============================================================
 // 社團紀錄
 // ============================================================
-let recordsCache = null, recordsView = {stage:'all', venue:'', period:'all', limit:30}, photoEmail = '';
+const RECORDS_VIEW = {stage:'all', venue:'', period:'near', from:'', to:'', limit:30}; // 預設看前後 30 天
+let recordsCache = null, recordsView = {...RECORDS_VIEW}, photoEmail = '';
+const PERIODS = [['near', '前後 30 天'], ['p7', '近 7 天'], ['p30', '近 30 天'], ['p90', '近 90 天'], ['coming', '今天以後'], ['term', '本學期'], ['last', '上學期'], ['all', '全部期間']];
 const STAGES = [['all', '全部'], ['pending', '待審核'], ['approved', '已核准'], ['todo', '待場復'], ['done', '已結案'], ['void', '取消或退回']];
 // 依狀態和日期換算成同學看得懂的階段
 function stageOf(r) {
@@ -1228,12 +1282,68 @@ function semester(ymd) { // 上學期 8/1–1/31，下學期 2/1–7/31
   if (m === 1) return [(y - 1) + '-08-01', y + '-01-31'];
   return [y + '-02-01', y + '-07-31'];
 }
-function inPeriod(r) {
-  const today = todayTW(), p = recordsView.period;
-  if (p === 'month') return r.date.slice(0, 7) === today.slice(0, 7);
-  if (p === 'coming') return r.date >= today;
-  if (p === 'term' || p === 'last') { let range = semester(today); if (p === 'last') range = semester(addDays(range[0], -1)); return r.date >= range[0] && r.date <= range[1]; }
-  return true;
+// 期間換成起訖日期；空白＝沒有限制。custom 是自己在月曆上選的。
+function periodRange(view) {
+  const today = todayTW(), p = view.period;
+  if (p === 'custom') return [view.from, view.to];
+  if (p === 'near') return [addDays(today, -30), addDays(today, 30)];
+  if (/^p\d+$/.test(p)) return [addDays(today, 1 - Number(p.slice(1))), today];
+  if (p === 'coming') return [today, ''];
+  if (p === 'term') return semester(today);
+  if (p === 'last') return semester(addDays(semester(today)[0], -1));
+  return ['', ''];
+}
+const inPeriod = r => { const [from, to] = periodRange(recordsView); return (!from || r.date >= from) && (!to || r.date <= to); };
+function rangeText(from, to) {
+  if (!from && !to) return '';
+  const thisYear = todayTW().slice(0, 4), full = [from, to].some(d => d && d.slice(0, 4) !== thisYear), text = d => (full ? d.slice(0, 4) + '/' : '') + shortDate(d);
+  return !to ? text(from) + ' 起' : from === to ? text(from) : text(from) + ' – ' + text(to);
+}
+// 選期間：上面一排常用期間，點了就套用；下面的月曆點開始日，再點結束日。
+async function pickPeriod(records) {
+  const wide = window.matchMedia('(min-width:768px)').matches, today = todayTW(), days = new Map();
+  records.forEach(r => days.set(r.date, (days.get(r.date) || 0) + 1));
+  let [from, to] = periodRange(recordsView), hover = '', touched = false;
+  if (!from || !to) from = to = '';
+  let month = (to && (today < from || today > to) ? to : today).slice(0, 7); if (wide) month = addDays(month + '-01', -1).slice(0, 7);
+  const result = el('p', {class:'cal-say', 'aria-live':'polite'}), cals = el('div', {class:'cals' + (wide ? ' two-up' : '')});
+  const shift = n => { const [y, m] = month.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); month = d.toISOString().slice(0, 7); draw(); };
+  const choose = day => { touched = true; if (!from || to) { from = day; to = ''; } else if (day < from) from = day; else to = day; hover = ''; draw(day); };
+  function draw(focus) {
+    const [a, b] = to || !hover ? [from, to || from] : [from, hover].sort();
+    result.textContent = !from ? '點選開始日期' : !to ? shortDate(from) + ' 開始，再點結束日期' : rangeText(from, to) + '，共 ' + (Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1) + ' 天';
+    const months = [month]; if (wide) { const [y, m] = month.split('-').map(Number); months.push(new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7)); }
+    cals.replaceChildren(...months.map(key => {
+      const body = el('tbody'), last = new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5)), 0)).getUTCDate(); let row = el('tr');
+      for (let i = 0; i < new Date(key + '-01T00:00:00Z').getUTCDay(); i++) row.append(el('td'));
+      for (let n = 1; n <= last; n++) {
+        const day = key + '-' + String(n).padStart(2, '0'), inside = a && day >= a && day <= b, count = days.get(day) || 0;
+        const cls = [inside && 'in', (day === from || day === to) && 'end', inside && day === a && 'first', inside && day === b && 'last', day === today && 'today', count && 'has'].filter(Boolean).join(' ');
+        row.append(el('td', {}, el('button', {type:'button', class:cls, 'data-day':day, 'aria-pressed':String(!!inside), 'aria-label':Number(key.slice(5)) + ' 月 ' + n + ' 日，週' + weekday(day) + (day === today ? '，今天' : '') + (count ? '，' + count + ' 筆借用' : ''), text:String(n)})));
+        if (row.childElementCount === 7) { body.append(row); row = el('tr'); }
+      }
+      if (row.childElementCount) body.append(row);
+      return el('div', {}, el('h4', {text:key.slice(0, 4) + ' 年 ' + Number(key.slice(5)) + ' 月'}), el('table', {}, el('thead', {}, el('tr', {}, [...'日一二三四五六'].map(d => el('th', {scope:'col', text:d})))), body));
+    }));
+    if (focus) { const button = cals.querySelector('[data-day="' + focus + '"]'); if (button) button.focus({preventScroll:true}); }
+  }
+  cals.addEventListener('click', event => { const button = event.target.closest('[data-day]'); if (button) choose(button.dataset.day); });
+  cals.addEventListener('mouseover', event => { const button = event.target.closest('[data-day]'); if (button && from && !to && hover !== button.dataset.day && window.matchMedia('(hover:hover)').matches) { hover = button.dataset.day; const [a, b] = [from, hover].sort(); cals.querySelectorAll('[data-day]').forEach(x => { const inside = x.dataset.day >= a && x.dataset.day <= b; x.classList.toggle('in', inside); x.classList.toggle('first', x.dataset.day === a); x.classList.toggle('last', x.dataset.day === b); }); } });
+  cals.addEventListener('keydown', event => {
+    const step = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7}[event.key], button = event.target.closest('[data-day]'); if (!step || !button) return;
+    event.preventDefault(); const day = addDays(button.dataset.day, step); if (!cals.querySelector('[data-day="' + day + '"]')) { month = day.slice(0, 7); if (wide && step > 0) month = addDays(month + '-01', -1).slice(0, 7); } draw(day);
+  });
+  let quick = '';
+  const html = el('div', {class:'left'}, el('div', {class:'chips', role:'group', 'aria-label':'常用期間'}, PERIODS.map(([key, text]) => el('button', {type:'button', class:'chip', 'aria-pressed':String(recordsView.period === key), text, onclick:() => { quick = key; Swal.clickConfirm(); }}))),
+    result, el('div', {class:'cal-box'}, el('button', {type:'button', class:'btn', 'aria-label':'上個月', onclick:() => shift(-1)}, icon('left')), el('button', {type:'button', class:'btn', 'aria-label':'下個月', onclick:() => shift(1)}, icon('right')), cals),
+    days.size ? el('p', {class:'hint', style:'margin-top:10px', text:'有圓點的日子有借用紀錄。'}) : null);
+  draw();
+  const answer = await dialog({title:'選擇期間', html, width:wide ? 790 : 'min(440px, 96vw)', showCancelButton:true, confirmButtonText:'套用', focusConfirm:false, preConfirm:() => {
+    if (quick) return {period:quick, from:'', to:''};
+    if (!touched) return {}; // 沒有動過月曆，維持原本的期間
+    return {period:'custom', from, to:to || from};
+  }});
+  return answer.isConfirmed ? answer.value : null;
 }
 async function loadRecords(unit) {
   const body = $('recordsBody'); recordsCache = null;
@@ -1243,7 +1353,7 @@ async function loadRecords(unit) {
     const response = JSON.parse(await rpc('getClubRecords', {unitId:unit.id}));
     if (!pickers.records.value || pickers.records.value.id !== unit.id) return;
     if (response.status !== 'success') throw new Error('SAY:' + response.message);
-    recordsCache = {unit, records:response.records, unreadable:response.unreadable}; recordsView = {stage:'all', venue:'', period:'all', limit:30}; renderRecords();
+    recordsCache = {unit, records:response.records, unreadable:response.unreadable}; recordsView = {...RECORDS_VIEW}; renderRecords();
   } catch (error) {
     console.error(error); const raw = String(error && error.message || '');
     body.replaceChildren(el('div', {class:'empty', role:'alert'}, el('b', {text:'紀錄讀取失敗'}), raw === 'OLD_BACKEND' ? OLD_BACKEND_TEXT : raw.startsWith('SAY:') ? raw.slice(4) : '請確認網路後再試一次。', el('div', {style:'margin-top:14px'}, el('button', {type:'button', class:'btn', text:'再試一次', onclick:() => loadRecords(unit)}))));
@@ -1258,15 +1368,20 @@ function renderRecords() {
   const update = change => { recordsView = {...recordsView, limit:30, ...change}; renderRecords(); };
   const used = records.filter(r => stageOf(r)[0] !== 'void').length, todo = records.filter(r => stageOf(r)[0] === 'todo').length;
   const stat = (label, value, unitText, hot) => el('div', {class:hot ? 'hot' : ''}, el('dt', {text:label}), el('dd', {class:'num'}, String(value), el('small', {text:unitText})));
-  const parts = [el('dl', {class:'sum'}, stat('累計借用', used, '次'), stat('待場復', todo, '筆', todo > 0), stat(WORDS['本期'] + '記點', penalty ? penalty.points : 0, '點', penalty && penalty.points > 0), stat('累計記點', penalty ? (penalty.totalPoints == null ? penalty.points : penalty.totalPoints) : 0, '點'))];
-  if (penalty && penalty.status === '停權中') parts.push(el('div', {class:'note stop gap'}, el('strong', {text:'目前停權中'}), '，' + (penalty.manualSuspension ? '請洽程序主委確認解除。' : '恢復借用時間：' + penalty.suspensionUntil)));
+  const parts = [el('dl', {class:'sum'}, stat('累計借用', used, '次'), stat('待場復', todo, '筆', todo > 0), stat(WORDS['本期'] + '記點', penalty ? penalty.points : 0, '點', penalty && penalty.points > 0))];
+  if (penalty && penalty.status === '停權中') parts.push(el('div', {class:'note stop gap'}, el('strong', {text:'目前停權中'}), '，' + (penalty.manualSuspension ? '請洽程序主委確認解除。' : timeText(penalty.suspensionUntil) + ' 恢復借用。')));
+  if (penalty && penalty.violationHistory.length) parts.push(el('details', {class:'fold', style:'margin-bottom:16px', open:recordsView.fold, ontoggle:event => { recordsView.fold = event.currentTarget.open; }}, el('summary', {text:'記點時間軸，共 ' + pointsOf(penalty) + ' 點'}), el('div', {class:'fold-in'}, penaltyTimeline(penalty, 3))));
   const select = (id, label, value, options, key) => el('div', {}, el('label', {for:id, text:label}), el('select', {class:'select', id, onchange:event => { update({[key]:event.target.value}); $(id).focus(); }}, options.map(([v, t]) => el('option', {value:v, text:t, selected:v === value}))));
+  const [from, to] = periodRange(recordsView), named = PERIODS.find(([key]) => key === recordsView.period), range = rangeText(from, to);
   parts.push(el('div', {class:'filters'}, el('div', {class:'two'},
-    select('f-period', '期間', recordsView.period, [['all', '全部期間'], ['coming', '今天以後'], ['month', '這個月'], ['term', '本學期'], ['last', '上學期']], 'period'),
+    el('div', {}, el('label', {for:'f-period', text:'期間'}), el('button', {type:'button', class:'btn range-btn', id:'f-period', 'aria-haspopup':'dialog', onclick:async () => { const next = await pickPeriod(records); if (next && next.period) update(next); $('f-period').focus(); }}, icon('cal'), el('b', {text:named ? named[1] : range}), named && range ? el('span', {class:'num', text:range}) : null)),
     select('f-venue', '場地', recordsView.venue, [['', '全部場地']].concat(VENUES.map(v => [v.id, venueText(v.id)])), 'venue')),
     el('div', {class:'chips', role:'group', 'aria-label':'篩選狀態'}, STAGES.filter(([key]) => key === 'all' || count(key) || recordsView.stage === key).map(([key, text]) => el('button', {type:'button', class:'chip', 'aria-pressed':String(recordsView.stage === key), onclick:() => update({stage:key})}, text, el('span', {class:'num', text:String(count(key))}))))));
   if (!records.length) parts.push(el('div', {class:'empty'}, el('b', {text:unit.name + ' 還沒有借用紀錄'}), '到「借用登記」送出第一筆後，會出現在這裡。'));
-  else if (!shown.length) parts.push(el('div', {class:'empty'}, el('b', {text:'沒有符合條件的紀錄'}), '換個期間、場地或狀態看看。', el('div', {style:'margin-top:14px'}, el('button', {type:'button', class:'btn', text:'清除篩選', onclick:() => update({stage:'all', venue:'', period:'all'})}))));
+  else if (!shown.length) parts.push(el('div', {class:'empty'}, el('b', {text:'這段期間沒有符合的紀錄'}), '換個期間、場地或狀態看看。', el('div', {style:'margin-top:14px'}, el('button', {type:'button', class:'btn', text:'看全部 ' + records.length + ' 筆', onclick:() => update({stage:'all', venue:'', period:'all'})}))));
+  // 預設只看一段期間，期間外還沒場復的要提醒，不能讓人以為都交了。
+  const outside = records.filter(r => stageOf(r)[0] === 'todo' && !scoped.includes(r)).length;
+  if (outside) parts.splice(-1, 0, el('div', {class:'note warn gap'}, '目前的期間或場地以外，還有 ' + outside + ' 筆沒有完成場復。', ' ', el('button', {type:'button', class:'btn btn-text', style:'min-height:32px;padding:2px 6px;text-decoration:underline', text:'看全部待場復', onclick:() => update({stage:'todo', venue:'', period:'all'})})));
   let month = '';
   shown.slice(0, recordsView.limit).forEach(r => {
     if (r.date.slice(0, 7) !== month) { month = r.date.slice(0, 7); parts.push(el('h3', {class:'month'}, month.slice(0, 4) + ' 年 ' + Number(month.slice(5)) + ' 月', el('span', {text:shown.filter(x => x.date.startsWith(month)).length + ' 筆'}))); }
@@ -1350,22 +1465,61 @@ function renderPenalties() {
   const list = (penalties || []).filter(p => !query || normalize(p.club).includes(query)).sort((a, b) => (b.status === '停權中') - (a.status === '停權中') || b.points - a.points || pointsOf(b) - pointsOf(a));
   if (!list.length) { body.replaceChildren(el('div', {class:'panel empty'}, el('b', {text:query ? '這個單位沒有記點或待場復' : '目前沒有單位被記點或停權'}), query ? '' : '所有借用都已準時完成場復。')); return; }
   body.replaceChildren(...list.map(p => {
-    const stop = p.status === '停權中', history = p.violationHistory || [], due = p.overdueBookings || [], detail = el('div', {class:'fold-in'});
-    if (history.length) detail.append(el('h4', {text:'違規紀錄 ' + history.length + ' 筆'}), ...history.map(h => el('div', {class:'pen-item'}, el('b', {text:'成立時間 ' + h.occurredAt + (h.points > 1 ? '，' + h.points + ' 點' : '')}), h.reason, h.hasReservation || /，\d{4}\/\d{2}\/\d{2}，/.test(h.reason) ? null : el('p', {class:'hint', text:'舊紀錄沒有附預約編號，確切日期與時段請洽管理者核對。'}))));
-    if (due.length) detail.append(el('h4', {text:'借用與場復狀態 ' + due.length + ' 筆'}), ...due.map(b => el('div', {class:'pen-item'}, el('b', {text:b.date + ' ' + b.time + '，' + venueText(b.location)}), el('span', {style:'font-weight:700;color:' + (b.status === '未完成場復' ? 'var(--red)' : 'var(--green)'), text:b.status}), el('p', {class:'hint', text:'場復期限：' + b.deadline}))));
-    if (!history.length && !due.length) detail.append('紀錄沒有附借用資訊，請洽管理者核對。');
-    return el('article', {class:'pen' + (stop ? ' stop' : '')}, el('div', {class:'pen-top'}, el('h3', {text:p.club}), stop ? tag('overdue', '停權中') : pointsOf(p) > 0 ? tag('pending', '已有記點') : tag('todo', '待場復')),
-      el('div', {class:'pen-nums'}, el('span', {}, WORDS['本期'], el('b', {class:'num', text:String(p.points)}), '點'), el('span', {}, '累計', el('b', {class:'num', text:String(pointsOf(p))}), '點')),
-      stop ? el('p', {style:'margin-bottom:12px;font-weight:600;color:var(--red)', text:p.manualSuspension ? '請洽程序主委確認解除' : '恢復借用：' + p.suspensionUntil}) : null,
-      el('details', {class:'fold'}, el('summary', {text:'違規明細'}), detail));
+    const stop = p.status === '停權中', left = LIMITS.suspendCount - p.points, due = (p.overdueBookings || []).filter(b => b.status === '未完成場復').length;
+    const state = stop ? [el('b', {text:p.manualSuspension ? '請洽程序主委確認解除。' : timeText(p.suspensionUntil) + ' 恢復借用。'})] : !p.points ? [] : [left > 0 ? '再 ' + left + ' 點會停權 ' + LIMITS.suspendDays + ' 天。' : '停權期間已結束。'];
+    if (due) state.push('還有 ' + due + ' 次借用沒補交場復照片。');
+    return el('article', {class:'pen' + (stop ? ' stop' : '')}, el('div', {class:'pen-top'}, el('h3', {text:p.club}), stop ? tag('overdue', '停權中') : p.points ? tag('pending', WORDS['本期'] + ' ' + p.points + ' 點') : tag('', WORDS['本期'] + ' 0 點')),
+      el('p', {class:'pen-say'}, state), penaltyTimeline(p, query && list.length === 1 ? 99 : 3));
   }));
+}
+// ---------- 記點時間軸：一次違規一個點，依累計期間分段 ----------
+const timeText = value => { const m = String(value || '').match(/^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}:\d{2})/); return m ? (m[1] === todayTW().slice(0, 4) ? '' : m[1] + '/') + Number(m[2]) + '/' + Number(m[3]) + ' ' + m[4] : String(value || ''); };
+function periodLabel(at) {
+  const y = Number(at.slice(0, 4)), m = Number(at.slice(5, 7));
+  if (LIMITS.period === '每學期') return m >= 8 ? (y - 1911) + ' 學年度上學期' : m === 1 ? (y - 1912) + ' 學年度上學期' : (y - 1912) + ' 學年度下學期';
+  return y + ' 年 ' + m + ' 月';
+}
+function penaltyTimeline(p, limit) {
+  const events = (p.violationHistory || []).slice().sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)), stops = (p.suspensions || []).slice(), rest = (p.overdueBookings || []).slice(), box = el('div', {class:'tl'});
+  // 把每一次記點對到自己的借用，照片補交了沒就寫在同一格，不另外再列一次。
+  const items = events.map(h => {
+    const m = h.reason.match(/^逾期未完成場復（(.+)，(\d{4})\/(\d{2})\/(\d{2})，(\d{1,2}:\d{2})-(\d{1,2}:\d{2})）$/); if (!m) return {h};
+    const date = m.slice(2, 5).join('/'), mine = rest.filter(b => { const t = b.time.split(/[-–—～~]/).map(x => minutes(x.trim())); return b.location === m[1] && b.date === date && t[0] >= minutes(m[5]) && t[1] <= minutes(m[6]); });
+    mine.forEach(b => rest.splice(rest.indexOf(b), 1));
+    return {h, venue:m[1], date:date.replace(/\//g, '-'), time:m[5] + '–' + m[6], mine};
+  });
+  const repay = b => { const found = bookings.find(x => x.club === p.club && x.venue === b.location && x.date === b.date.replace(/\//g, '-') && x.time === b.time); return found ? found : null; };
+  const day = (ymd, time) => shortDate(ymd) + '（' + weekday(ymd) + '）' + time;
+  function row({h, venue, date, time, mine}) {
+    if (!venue) return el('li', {}, el('b', {text:h.reason}), el('p', {text:timeText(h.occurredAt) + ' 記 ' + (h.points || 1) + ' 點' + (h.legacy ? '。舊紀錄沒有附借用時段，細節請洽管理者。' : '')}));
+    const waiting = mine.filter(b => b.status === '未完成場復'), before = new Date(Date.parse(h.occurredAt.replace(/\//g, '-').replace(' ', 'T') + ':00Z') - 6e4).toISOString();
+    return el('li', {class:waiting.length ? 'due' : mine.length ? 'done' : ''}, el('b', {text:day(date, time) + '，' + venueText(venue)}),
+      el('p', {text:shortDate(before.slice(0, 10)) + ' ' + before.slice(11, 16) + ' 前沒有上傳場復照片，' + (before.slice(0, 7) === h.occurredAt.slice(0, 7).replace('/', '-') ? '' : shortDate(h.occurredAt.slice(0, 10).replace(/\//g, '-')) + ' ') + '記 ' + (h.points || 1) + ' 點'}),
+      waiting.length ? el('div', {class:'state'}, '照片還沒補交', waiting.map(b => { const found = repay(b); return found ? el('button', {type:'button', class:'btn btn-text', text:waiting.length > 1 ? '補交 ' + b.time : '補交照片', 'aria-label':'補交 ' + p.club + ' ' + b.date + ' ' + b.time + ' 的照片', onclick:() => startCheckout(found)}) : null; }))
+        : mine.length ? el('div', {class:'state', text:'照片已補交，點數保留'}) : null);
+  }
+  function draw(max) {
+    const kids = []; let label = '', list = null;
+    items.slice(0, max).forEach(item => {
+      const at = item.h.occurredAt, name = periodLabel(at);
+      if (name !== label) { label = name; list = el('ol'); kids.push(el('h4', {}, name, el('span', {text:events.filter(h => periodLabel(h.occurredAt) === name).reduce((sum, h) => sum + (h.points || 1), 0) + ' 點'})), list); }
+      stops.filter(x => x.from === at && items.find(i => i.h.occurredAt === at) === item).forEach(x => list.append(el('li', {class:'stop'}, el('b', {text:'累計滿 ' + LIMITS.suspendCount + ' 點，停權'}), el('p', {text:timeText(x.from) + ' 到 ' + timeText(x.until)}))));
+      list.append(row(item));
+    });
+    if (rest.length) kids.push(el('h4', {text:'還沒記點，但沒有完成場復'}), el('ol', {}, rest.map(b => el('li', {class:'due'}, el('b', {text:day(b.date.replace(/\//g, '-'), b.time) + '，' + venueText(b.location)}), el('p', {text:'期限 ' + timeText(b.deadline)})))));
+    if (items.length > max) kids.push(el('button', {type:'button', class:'btn', style:'width:100%', text:'再看更早的 ' + (items.length - max) + ' 次', onclick:() => { draw(999); const next = box.querySelectorAll('li:not(.stop)')[max]; if (next) { next.tabIndex = -1; next.focus({preventScroll:true}); } }}));
+    if (!items.length && !rest.length) kids.push(el('p', {class:'hint', text:'沒有附借用資訊，請洽管理者核對。'}));
+    box.replaceChildren(...kids);
+  }
+  draw(items.length === limit + 1 ? limit + 1 : limit); // 只多一次就直接列出來
+  return box;
 }
 function renderBookingPenalty() {
   const host = $('bookingPenalty'), unit = pickers.booking && pickers.booking.value; host.replaceChildren();
   const p = unit && penalties && penalties.find(x => x.club === unit.name); if (!p) return;
   const stop = p.status === '停權中';
-  const text = stop ? '目前停權中，無法借用。' + (p.manualSuspension ? '請洽程序主委確認解除。' : '恢復借用時間：' + p.suspensionUntil + '。') : p.points > 0 ? WORDS['本期'] + '已有 ' + p.points + fill(' 點，{累計期間}累計 {停權門檻}會停權 {停權天數} 天。') : (p.overdueBookings || []).some(b => b.status === '未完成場復') ? '有借用還沒完成場復，請先補交照片。' : '';
-  if (text) host.append(el('div', {class:'note gap ' + (stop ? 'stop' : 'warn')}, text, ' ', el('button', {type:'button', class:'btn btn-text', style:'min-height:32px;padding:2px 6px;text-decoration:underline', text:'看明細', onclick:() => { $('penaltySearch').value = unit.name; renderPenalties(); go('penalty'); }})));
+  const text = stop ? '目前停權中，無法借用。' + (p.manualSuspension ? '請洽程序主委確認解除。' : timeText(p.suspensionUntil) + ' 恢復借用。') : p.points > 0 ? WORDS['本期'] + '已有 ' + p.points + fill(' 點，{累計期間}累計 {停權門檻}會停權 {停權天數} 天。') : (p.overdueBookings || []).some(b => b.status === '未完成場復') ? '有借用還沒完成場復，請先補交照片。' : '';
+  if (text) host.append(el('div', {class:'note gap ' + (stop ? 'stop' : 'warn')}, text, ' ', el('button', {type:'button', class:'btn btn-text', style:'min-height:32px;padding:2px 6px;text-decoration:underline', text:'看時間軸', onclick:() => { $('penaltySearch').value = unit.name; renderPenalties(); go('penalty'); }})));
 }
 
 // ============================================================
@@ -1381,7 +1535,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (/Line\//i.test(navigator.userAgent || '')) $('lineNotice').hidden = false;
   pickers.booking = unitPicker($('bookingUnit'), '借用單位', renderBookingPenalty);
   pickers.checkout = unitPicker($('checkoutUnit'), '借用單位', () => { if (checkoutTarget) { checkoutTarget = null; drawShots(''); $('shotList').replaceChildren(); } renderPick(); });
-  pickers.records = unitPicker($('recordsUnit'), '要查哪個單位', loadRecords);
+  pickers.records = unitPicker($('recordsUnit'), '單位', loadRecords, true);
   document.querySelectorAll('#nav button').forEach(button => button.addEventListener('click', () => go(button.dataset.go)));
   venueRadios(); addSlot(); renderVenueChips(); renderBoard();
   activitySlot = fileSlot({key:'activity', title:'課指組核章的活動申請單', desc:'照片或 PDF 都可以。', pdf:true, optional:true}); $('activityShot').append(activitySlot.box);
