@@ -544,13 +544,13 @@ function openBooking(b) {
       (NEXT[b.status] || []).map(status => el('button', {type:'button', class:'btn' + (status === '審核通過' ? ' btn-main' : ''), text:status === '審核通過' && ['退回', '已取消'].includes(b.status) ? '恢復並核准' : ACT[status], onclick:() => { box.close(); changeStatus([b], status); }})))]});
 }
 function changeStatus(list, status) {
-  const verb = ACT[status], many = list.length > 1, needReason = ['退回', '已取消'].includes(status), notifies = ['審核通過', '退回', '已取消'].includes(status);
+  const verb = ACT[status], many = list.length > 1, needReason = ['退回', '已取消'].includes(status), coordinating = status === '協調中', notifies = coordinating || ['審核通過', '退回', '已取消'].includes(status);
   const reason = area('', 3, {maxlength:'300'}), noMail = list.filter(b => !b.email.includes('@')).length;
-  const mail = tick('寄信通知聯絡人', true, (data.lineReady ? '議會 LINE 群組也會收到。' : '') + (noMail ? noMail + ' 筆沒有留 Email，要另外聯絡。' : ''));
-  const about = {'協調中':'只改狀態，不會寄信。', '已結案':'用在照片用別的方式收到，或不需要照片的時候。' + (list.some(b => b.overdue) ? '已經成立的記點不會跟著消失，要更正請到「記點」。' : '')}[status];
+  const mail = tick(coordinating ? '寄信通知原借用人和管理者' : '寄信通知聯絡人', true, (coordinating ? '管理者的信箱在「通知」設定。' : data.lineReady ? '議會 LINE 群組也會收到。' : '') + (noMail ? noMail + ' 筆沒有留 Email，要另外聯絡。' : ''));
+  const about = {'協調中':'協調有結果之前，時段會先保留給原借用單位。', '已結案':'用在照片用別的方式收到，或不需要照片的時候。' + (list.some(b => b.overdue) ? '已經成立的記點不會跟著消失，要更正請到「記點」。' : '')}[status];
   modal({title:many ? verb + ' ' + list.length + ' 筆借用？' : verb + '「' + list[0].club + '」的借用？', guard:true, focus:needReason,
     body:[el('ul', {style:'margin-bottom:14px'}, list.slice(0, 6).map(b => el('li', {}, el('span', {class:'num', style:'font-size:18px', text:fullDay(b.date) + ' ' + b.time}), '　' + venueName(b.location) + (many ? '，' + b.club : ''))), list.length > 6 ? el('li', {class:'hint', text:'還有 ' + (list.length - 6) + ' 筆'}) : null),
-      about ? el('p', {class:'note', text:about}) : null, needReason || status === '已結案' ? field(needReason ? '原因' : '備註（可不填）', reason, needReason ? '會寫在通知信裡，社團在自己的紀錄也看得到。' : '社團在自己的紀錄看得到。') : null, notifies ? mail.node : null],
+      about ? el('p', {class:'note', text:about}) : null, needReason || coordinating || status === '已結案' ? field(needReason ? '原因' : coordinating ? '說明（可不填）' : '備註（可不填）', reason, needReason || coordinating ? '會寫在通知信裡，社團在自己的紀錄也看得到。' : '社團在自己的紀錄看得到。') : null, notifies ? mail.node : null],
     actions:[{text:'先不要', run:() => {}}, {text:verb, kind:needReason ? 'btn-stop' : 'btn-main', run:async box => {
       if (needReason && !reason.value.trim()) { reason.focus(); throw new Error('請填寫原因。'); }
       const result = await call('setStatus', {bookings:list.map(b => ({id:b.id, date:b.date, location:b.location, time:b.time, club:b.club, status:b.status})), status, reason:reason.value.trim(), notify:mail.box.checked});
@@ -790,7 +790,7 @@ function drawNotify(now) {
   status.querySelectorAll('.ico').forEach(node => node.classList.add(node.firstChild.getAttribute('href') === '#i-ok' ? 'good' : 'warn'));
   const form = el('div', {},
     el('div', {class:'panel'}, el('h3', {style:'margin-bottom:12px', text:'同學使用的網址'}), field('入口網址（可不填）', site, '有另外架入口網頁時填在這裡，提醒信會附這個網址。沒有填就用 Apps Script 的部署網址。')),
-    el('div', {class:'panel'}, el('h3', {style:'margin-bottom:12px', text:'Email'}), field('協調通知收件人', coordination, '社團發起協調時會收到信。一行一個，最多 10 個。'), field('每日彙整收件人', council, '每天中午自動核准後，寄一封名單到這裡。'), afterUse.node, reminder.node,
+    el('div', {class:'panel'}, el('h3', {style:'margin-bottom:12px', text:'Email'}), field('協調通知收件人', coordination, '社團發起協調，或借用改成協調中時會收到信。一行一個，最多 10 個。'), field('每日彙整收件人', council, '每天中午自動核准後，寄一封名單到這裡。'), afterUse.node, reminder.node,
       el('div', {class:'label', style:'margin-top:8px', text:'寄測試信'}), el('div', {class:'btns'}, el('div', {style:'flex:1 1 200px'}, mailTo), el('button', {type:'button', class:'btn', text:'寄出', onclick:event => test(event.currentTarget, mailError, async () => { await call('testEmail', {to:mailTo.value}); toast('測試信已寄出，請到信箱確認。'); })})), mailError),
     el('div', {class:'panel'}, el('h3', {style:'margin-bottom:4px', text:'LINE 群組通知'}), el('p', {class:'hint', style:'margin-bottom:14px', text:'登記、核准、退回、取消、結案和記點時，會傳到議會的 LINE 群組。'}),
       field('Channel access token', lineToken, '在 LINE Developers 的 Messaging API 頁面。' + (now.lineReady ? '不更換就留空白。' : '')), field('群組 ID', target, 'C 開頭加 32 個英數字。留空白會維持目前的群組。'),
