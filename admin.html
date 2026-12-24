@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<base target="_blank">
+<!-- 2026/12/24：場地管理後台。網址是同學用的網頁後面加 ?page=admin。需搭配同日的 程式碼.gs。 -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>場地管理後台</title>
+<script src="config.js"></script>
+<script>
+// 入口網頁：不經過 Google 登入，直接呼叫場地系統。瀏覽器登入幾個 Google 帳號、是哪個網域都不影響。
+(() => {
+  if (typeof google !== 'undefined' && google.script && google.script.run) return; // 在 Apps Script 裡開啟時用原本的方式
+  // 三種寫法都接受：/macros/s/…、/a/macros/網域/s/…、/macros/u/1/s/…。一律改用不綁網域和帳號的寫法。
+  const id = (String(window.VENUE_API || '').trim().match(/^https:\/\/script\.google\.com\/(?:[^?#]*\/)?s\/([A-Za-z0-9_-]{20,})\/exec/) || [])[1];
+  const names = ['getSiteConfig', 'getUnitCatalog', 'getCalendarEvents', 'getMaintenanceNotices', 'getPenaltyRecords', 'submitReservation', 'initiateCoordination', 'uploadCheckoutPhotos', 'getClubRecords', 'getCheckoutPhotos', 'getCheckoutPhoto', 'adminLogin', 'adminCall'];
+  function notice(title, text) {
+    const show = () => { if (document.getElementById('entryNotice')) return; const box = document.createElement('div'), head = document.createElement('b'), body = document.createElement('div'); box.id = 'entryNotice'; box.setAttribute('role', 'alert'); box.style.cssText = 'background:#FDF0D3;color:#4A2C00;padding:12px 16px;font-size:15px;line-height:1.6'; head.textContent = title; body.textContent = text; box.append(head, body); document.body.prepend(box); };
+    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+  }
+  let reached = false;
+  async function call(fn, data) {
+    if (!id) throw new Error('入口網頁還沒有設定系統網址。');
+    let response;
+    try { response = await fetch('https://script.google.com/macros/s/' + id + '/exec', {method:'POST', credentials:'omit', referrerPolicy:'no-referrer', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({venueApi:1, fn, data})}); }
+    catch (error) { if (!reached && navigator.onLine !== false) notice('目前連不到場地系統', '請稍後再試。管理者請確認：部署的「誰可以存取」是「任何人」、config.js 的網址正確，而且已切換到新版本。'); throw new Error('連線失敗，請檢查網路後再試一次。'); }
+    let reply = null; try { reply = await response.json(); } catch (error) { /* 不是 JSON，下面一起處理 */ }
+    if (!reply || typeof reply.ok !== 'boolean') { if (!reached) notice('場地系統沒有正確回應', '請稍後再試。管理者請確認已更新 程式碼.gs，並把部署切換到新版本。'); throw new Error('系統沒有正確回應，請稍後再試。'); }
+    reached = true;
+    if (!reply.ok) throw new Error(reply.error);
+    return reply.value;
+  }
+  const runner = (done, failed) => { const run = {withSuccessHandler:f => runner(f, failed), withFailureHandler:f => runner(done, f), withUserObject:() => run}; names.forEach(name => { run[name] = data => { call(name, data).then(value => { if (done) done(value); }, error => { console.error(name, error); if (failed) failed(error); }); }; }); return run; };
+  const here = () => ({hash:location.hash.slice(1), parameter:{}, parameters:{}});
+  window.google = {script:{run:runner(), url:{getLocation:f => f(here())}, history:{push:(state, query, hash) => history.pushState(null, '', location.pathname + location.search + (hash ? '#' + hash : '')), setChangeHandler:f => addEventListener('popstate', () => f({location:here()}))}}};
+  if (!id) notice('入口網頁還沒有設定', '管理者請打開 config.js，把 Apps Script 部署後的 /exec 網址貼進去。');
+})();
+</script>
+<link href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.0.0/600.css" rel="stylesheet">
+<style>
+:root {
+  --ink:#0F2233; --ink-2:#44586A; --line:#D3DDE6; --line-strong:#7F93A5;
+  --bg:#EDF2F6; --card:#FFFFFF; --sunken:#F5F8FA;
+  --shaft:#0E2A3D; --shaft-line:#2A485C; --shaft-text:#E9F2F8; --shaft-dim:#A9C0CF;
+  --blue:#0369A1; --blue-dark:#075985; --blue-soft:#E0F0F9;
+  --green:#047857; --green-soft:#DDF3EA;
+  --amber:#7C4A03; --amber-soft:#FDF0D3;
+  --violet:#6B3FA0; --violet-soft:#EFE7F9;
+  --red:#B42318; --red-soft:#FCE9E7;
+  --grey-soft:#E8EDF1;
+  --r:10px; --r-lg:14px;
+  --num:"Barlow Condensed","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --nav-h:64px;
+}
+* { box-sizing:border-box; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0; background:var(--bg); color:var(--ink); font:400 16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure,fieldset { margin:0; padding:0; }
+fieldset { border:0; min-width:0; }
+ul,ol { list-style:none; }
+button,input,select,textarea { font:inherit; color:inherit; }
+button { cursor:pointer; }
+button:disabled { cursor:not-allowed; }
+[hidden] { display:none !important; }
+:focus-visible { outline:3px solid #38A3DB; outline-offset:2px; }
+[tabindex="-1"]:focus-visible { outline:none; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.ico { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.num { font-family:var(--num); font-variant-numeric:tabular-nums; letter-spacing:.01em; }
+
+/* ---------- 版面 ---------- */
+.top { position:sticky; top:0; z-index:40; background:var(--shaft); color:var(--shaft-text); display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 8px 8px 16px; }
+.top h1 { font-size:18px; line-height:1.4; }
+.top :focus-visible, .nav :focus-visible { outline-color:#8AD0F5; }
+.who { position:relative; }
+.who > button { min-height:44px; max-width:190px; display:flex; align-items:center; gap:6px; border:1px solid var(--shaft-line); background:none; color:inherit; border-radius:var(--r); padding:6px 12px; font-weight:600; }
+.who > button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.menu { position:absolute; right:0; top:calc(100% + 6px); z-index:60; width:230px; background:var(--card); color:var(--ink); border:1px solid var(--line-strong); border-radius:var(--r); box-shadow:0 10px 28px rgba(15,34,51,.22); padding:4px; }
+.menu button, .menu a { display:flex; align-items:center; width:100%; min-height:44px; padding:8px 12px; border:0; background:none; border-radius:7px; text-align:left; color:var(--ink); text-decoration:none; }
+.menu button:hover, .menu a:hover { background:var(--blue-soft); }
+.menu :focus-visible { outline-color:#38A3DB; outline-offset:-2px; }
+.nav { position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; background:var(--card); border-top:1px solid var(--line); padding:4px 4px calc(4px + env(safe-area-inset-bottom)); }
+.nav button { position:relative; flex:1; min-width:0; min-height:56px; border:0; background:none; border-radius:var(--r); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; color:var(--ink-2); font-size:13px; line-height:1.3; white-space:nowrap; }
+.nav button .ico { width:22px; height:22px; }
+.nav button[aria-current=page] { color:var(--blue-dark); background:var(--blue-soft); font-weight:700; }
+.nav .count { position:absolute; top:3px; left:calc(50% + 6px); min-width:20px; height:20px; padding:0 6px; border-radius:10px; background:#FFC36B; color:#3A2200; font-size:13px; line-height:20px; font-weight:700; text-align:center; }
+main { padding:18px 12px calc(var(--nav-h) + env(safe-area-inset-bottom) + 28px); max-width:1080px; margin:0 auto; }
+.page { display:none; }
+.page.on { display:block; }
+.head { margin:0 4px 16px; }
+.head h2 { font-size:24px; line-height:1.35; }
+.head p { color:var(--ink-2); margin-top:4px; max-width:44em; }
+
+/* ---------- 元件 ---------- */
+.panel { background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); padding:18px 16px; margin-bottom:16px; }
+.panel-head { display:flex; align-items:center; justify-content:space-between; gap:10px 12px; flex-wrap:wrap; margin-bottom:12px; }
+.panel h3 { font-size:18px; line-height:1.4; }
+.hint { color:var(--ink-2); font-size:14px; }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:9px 16px; border-radius:var(--r); border:1px solid var(--line-strong); background:var(--card); color:var(--ink); font-weight:600; line-height:1.4; text-align:center; text-decoration:none; white-space:nowrap; transition:background-color .15s,border-color .15s; }
+.btn:hover:not(:disabled) { background:var(--sunken); border-color:var(--ink-2); }
+.btn:disabled { opacity:.55; }
+.btn-main { background:var(--blue); border-color:var(--blue); color:#fff; }
+.btn-main:hover:not(:disabled) { background:var(--blue-dark); border-color:var(--blue-dark); }
+.btn-stop { background:var(--red); border-color:var(--red); color:#fff; }
+.btn-stop:hover:not(:disabled) { background:#8F1B12; border-color:#8F1B12; }
+.btn-text { border-color:transparent; background:none; color:var(--blue-dark); padding:9px 10px; }
+.btn-text:hover:not(:disabled) { background:var(--blue-soft); border-color:transparent; }
+.btn-text.red { color:var(--red); }
+.btn-text.red:hover:not(:disabled) { background:var(--red-soft); }
+.btn-icon { padding:0; width:44px; flex:none; }
+.btns { display:flex; flex-wrap:wrap; gap:8px; }
+.field { margin-bottom:16px; min-width:0; }
+.field > label, .label { display:block; font-weight:600; margin-bottom:5px; }
+.field .hint { margin-top:5px; }
+.input, .select { width:100%; min-width:0; min-height:48px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--card); padding:10px 12px; font-size:16px; line-height:1.5; }
+textarea.input { display:block; resize:vertical; }
+input[type=date].input, input[type=time].input { -webkit-appearance:none; appearance:none; height:48px; }
+.input:disabled { background:var(--grey-soft); color:var(--ink-2); }
+.select { appearance:none; padding-right:38px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2344586A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; }
+.input::placeholder { color:#66798A; }
+.two { display:grid; gap:0 14px; }
+.check { display:flex; gap:12px; align-items:flex-start; padding:10px 0; font-weight:600; cursor:pointer; min-height:44px; }
+.check input { width:24px; height:24px; margin:1px 0 0; accent-color:var(--blue); flex:none; }
+.check small { display:block; font-weight:400; color:var(--ink-2); font-size:14px; }
+.note { border-radius:var(--r); padding:12px 14px; background:var(--blue-soft); font-size:15px; margin-bottom:16px; }
+.note.warn { background:var(--amber-soft); }
+.note.stop { background:var(--red-soft); }
+.err { color:var(--red); font-weight:600; font-size:15px; }
+.err:empty { display:none; }
+.tag { display:inline-flex; align-items:center; min-height:26px; padding:2px 10px; border-radius:6px; font-size:13px; font-weight:700; line-height:1.4; white-space:nowrap; background:var(--grey-soft); color:var(--ink-2); }
+.tag.pending { background:var(--amber-soft); color:var(--amber); }
+.tag.approved, .tag.todo { background:var(--blue-soft); color:var(--blue-dark); }
+.tag.coord { background:var(--violet-soft); color:var(--violet); }
+.tag.overdue { background:var(--red-soft); color:var(--red); }
+.tag.done { background:var(--green-soft); color:#03543F; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.chip { min-height:44px; padding:8px 14px; border:1px solid var(--line-strong); background:var(--card); border-radius:22px; font-weight:600; font-size:15px; line-height:1.4; white-space:nowrap; }
+.chip[aria-pressed=true], .chip[aria-selected=true] { background:var(--ink); border-color:var(--ink); color:#fff; }
+.chip .num { margin-left:5px; font-size:16px; }
+.filters { display:grid; gap:10px; margin-bottom:12px; }
+.empty { text-align:center; color:var(--ink-2); padding:32px 16px; }
+.empty b { display:block; color:var(--ink); font-size:17px; margin-bottom:4px; }
+.loading { display:flex; align-items:center; justify-content:center; gap:10px; color:var(--ink-2); padding:32px 12px; }
+.spin { width:20px; height:20px; flex:none; border:2.5px solid var(--line); border-top-color:var(--blue); border-radius:50%; animation:spin .8s linear infinite; }
+.btn .spin { width:18px; height:18px; border-color:rgba(255,255,255,.4); border-top-color:#fff; }
+.btn:not(.btn-main):not(.btn-stop) .spin { border-color:var(--line); border-top-color:var(--blue); }
+@keyframes spin { to { transform:rotate(360deg); } }
+.kv { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 16px; }
+.kv dt { color:var(--ink-2); }
+.kv dd { overflow-wrap:anywhere; white-space:pre-line; }
+.link { color:var(--blue-dark); font-weight:600; }
+
+/* ---------- 清單 ---------- */
+.rows { background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; margin-bottom:14px; }
+.row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 12px; align-items:center; padding:12px 14px; border-top:1px solid var(--line); }
+.row:first-child { border-top:0; }
+.row.sel { background:var(--blue-soft); }
+.row.plain { grid-template-columns:minmax(0,1fr) auto; }
+.row.mini { grid-template-columns:minmax(0,1fr) auto auto; }
+.row.mini .row-act { grid-column:auto; margin:0; }
+.pick { display:grid; place-items:center; width:44px; height:44px; margin:0 -10px; cursor:pointer; }
+.pick input { width:22px; height:22px; margin:0; accent-color:var(--blue); }
+.row-main { min-width:0; }
+.row-main b { display:block; line-height:1.45; overflow-wrap:anywhere; }
+.row-when { font-size:18px; color:var(--ink); display:flex; flex-wrap:wrap; gap:0 10px; line-height:1.4; }
+.row-main small { display:block; color:var(--ink-2); font-size:14px; overflow-wrap:anywhere; }
+.row-act { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+.row-act .btn { flex:1 1 auto; }
+.bar { position:sticky; bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px); z-index:20; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; background:var(--ink); color:#fff; border-radius:var(--r-lg); padding:10px 10px 10px 16px; box-shadow:0 8px 24px rgba(15,34,51,.3); }
+.bar b { flex:1; white-space:nowrap; }
+.all { display:flex; align-items:center; gap:8px; font-weight:600; min-height:44px; padding:0 4px; cursor:pointer; }
+.all input { width:22px; height:22px; margin:0; accent-color:var(--blue); }
+.pen-nums { display:flex; gap:22px; color:var(--ink-2); font-size:15px; margin:4px 0 2px; }
+.pen-nums b { display:inline; font-size:24px; line-height:1.1; color:var(--ink); margin:0 2px 0 6px; }
+.item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:center; border-top:1px solid var(--line); padding:10px 0; font-size:15px; overflow-wrap:anywhere; }
+.item b { display:block; }
+.grp { font-size:14px; font-weight:700; color:var(--ink-2); background:var(--sunken); padding:8px 14px; border-top:1px solid var(--line); }
+.grp:first-child { border-top:0; }
+.art { border:1px solid var(--line-strong); border-radius:var(--r); padding:8px 10px 10px; margin-bottom:12px; background:var(--card); }
+.art.off { background:var(--grey-soft); }
+.art-top { display:flex; align-items:center; gap:4px; margin-bottom:4px; }
+.art-top b { flex:1; }
+.art .check { padding:4px 0; align-items:center; font-weight:400; }
+.limit { display:grid; gap:4px 16px; padding:14px 0; border-top:1px solid var(--line); }
+.limit:first-child { border-top:0; padding-top:0; }
+.limit label { font-weight:600; }
+.limit .input, .limit .select { max-width:170px; }
+.state { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px 10px; align-items:start; }
+.state .ico { margin-top:3px; }
+.state .good { color:var(--green); }
+.state .warn { color:var(--red); }
+
+/* ---------- 照片 ---------- */
+.shots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.shots button { border:1px solid var(--line-strong); background:var(--card); border-radius:8px; padding:0; overflow:hidden; text-align:left; }
+.shots img, .shots .noimg { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; background:var(--grey-soft); }
+.shots .noimg { display:grid; place-items:center; color:var(--ink-2); font-size:14px; }
+.shots span { display:block; padding:8px 10px; font-weight:600; font-size:15px; }
+.shots small { display:block; font-weight:400; color:var(--ink-2); font-size:13px; }
+.big { display:block; width:100%; max-height:62vh; object-fit:contain; background:var(--shaft); border-radius:8px; }
+.big-box { min-height:220px; display:grid; place-items:center; }
+
+/* ---------- 對話框與提示 ---------- */
+dialog { width:min(560px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); border:0; border-radius:var(--r-lg); padding:0; color:var(--ink); background:var(--card); box-shadow:0 20px 60px rgba(15,34,51,.35); overflow:hidden; }
+dialog.wide { width:min(820px,calc(100vw - 24px)); }
+dialog[open] { display:flex; flex-direction:column; }
+dialog::backdrop { background:rgba(10,24,36,.55); }
+.dlg-head { display:flex; align-items:flex-start; gap:8px; padding:14px 8px 8px 18px; }
+.dlg-head h2 { flex:1; font-size:20px; line-height:1.4; padding-top:7px; overflow-wrap:anywhere; }
+.dlg-body { padding:4px 18px 16px; overflow-y:auto; }
+.dlg-foot { padding:12px 18px 16px; border-top:1px solid var(--line); display:grid; gap:10px; }
+.dlg-foot .btns .btn { flex:1 1 120px; }
+.toast { position:fixed; left:50%; top:70px; transform:translateX(-50%); z-index:90; width:max-content; max-width:calc(100vw - 32px); background:var(--ink); color:#fff; border-radius:var(--r); padding:12px 18px; font-weight:600; box-shadow:0 8px 24px rgba(15,34,51,.35); }
+.toast:empty { display:none; }
+
+/* ---------- 登入 ---------- */
+.login { min-height:100dvh; display:grid; place-items:center; padding:24px 16px; background:var(--shaft); }
+.login form { width:min(400px,100%); background:var(--card); border-radius:var(--r-lg); padding:26px 22px; }
+.login h1 { font-size:24px; line-height:1.35; margin-bottom:4px; }
+.login .hint { margin-bottom:20px; font-size:15px; }
+.login .btn { width:100%; min-height:50px; }
+
+@media (min-width:600px) {
+  .two { grid-template-columns:1fr 1fr; }
+  .filters { grid-template-columns:minmax(0,1fr) 220px; }
+  .shots { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .limit { grid-template-columns:minmax(0,1fr) 170px; align-items:center; }
+  .limit .hint { grid-column:1; }
+  .limit .input, .limit .select { grid-column:2; grid-row:1 / span 2; }
+}
+@media (min-width:960px) {
+  .app { display:grid; grid-template-columns:216px minmax(0,1fr); grid-template-rows:auto 1fr; min-height:100vh; }
+  .top { grid-column:1 / -1; padding:8px 20px; }
+  .nav { position:sticky; top:60px; left:auto; right:auto; bottom:auto; align-self:start; height:calc(100vh - 60px); flex-direction:column; justify-content:flex-start; gap:4px; border:0; border-right:1px solid var(--line); padding:16px 12px; }
+  .nav button { flex:none; flex-direction:row; justify-content:flex-start; min-height:48px; gap:12px; padding:0 14px; font-size:16px; }
+  .nav button:hover { background:var(--sunken); }
+  .nav button[aria-current=page]:hover { background:var(--blue-soft); }
+  .nav .count { position:static; margin-left:auto; }
+  main { padding:26px 28px 60px; width:100%; margin:0; }
+  .row { grid-template-columns:auto minmax(0,1fr) auto auto; padding:12px 18px; }
+  .row.plain { grid-template-columns:minmax(0,1fr) auto auto; }
+  .row-act { grid-column:auto; margin:0; flex-wrap:nowrap; }
+  .grp { padding:8px 18px; }
+  .bar { bottom:16px; }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } .spin { animation-duration:2.4s; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 7.700-8 9-4.800-1.300-8-4.500-8-9V6zM12 8.500v4M12 16h.01"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.300 6.300M20 5v6h-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></symbol>
+</svg>
+
+<div class="login" id="login" hidden>
+  <form id="loginForm">
+    <h1>場地管理後台</h1>
+    <p class="hint">學生議會管理人員使用。同學借場地請用原本的網頁。</p>
+    <div class="field"><label for="loginName">你的姓名</label><input class="input" id="loginName" autocomplete="name" maxlength="40"><p class="hint" style="margin:5px 0 0">會記在操作紀錄，讓大家知道是誰處理的。</p></div>
+    <div class="field"><label for="loginPassword">管理密碼</label><input class="input" id="loginPassword" type="password" autocomplete="current-password" maxlength="100"></div>
+    <p class="err" id="loginError" role="alert" style="margin-bottom:12px"></p>
+    <button class="btn btn-main" id="loginButton">登入</button>
+  </form>
+</div>
+
+<div class="app" id="app" hidden>
+  <header class="top">
+    <h1>場地管理後台</h1>
+    <div class="who"><button type="button" id="whoButton" aria-haspopup="true" aria-expanded="false"><span id="whoName"></span><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></button>
+      <div class="menu" id="whoMenu" hidden>
+        <button type="button" id="menuLog">操作紀錄</button>
+        <a id="menuSheet" rel="noopener">開啟試算表</a>
+        <button type="button" id="menuPassword">更改管理密碼</button>
+        <button type="button" id="menuLogout">登出</button>
+      </div></div>
+  </header>
+  <nav class="nav" id="nav" aria-label="後台選單">
+    <button type="button" data-go="bookings"><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg>借用<span class="count" id="nPending" hidden></span></button>
+    <button type="button" data-go="checkout"><svg class="ico" aria-hidden="true"><use href="#i-cam"/></svg>場復<span class="count" id="nOverdue" hidden></span></button>
+    <button type="button" data-go="penalty"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>記點</button>
+    <button type="button" data-go="settings"><svg class="ico" aria-hidden="true"><use href="#i-set"/></svg>設定</button>
+    <button type="button" data-go="notify"><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg>通知</button>
+  </nav>
+  <main>
+    <section class="page" id="p-bookings" aria-labelledby="h-bookings"></section>
+    <section class="page" id="p-checkout" aria-labelledby="h-checkout"></section>
+    <section class="page" id="p-penalty" aria-labelledby="h-penalty"></section>
+    <section class="page" id="p-settings" aria-labelledby="h-settings"></section>
+    <section class="page" id="p-notify" aria-labelledby="h-notify"></section>
+    <section class="page" id="p-log" aria-labelledby="h-log"></section>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+// ============================================================
+// 基本工具
+// ============================================================
+const $ = id => document.getElementById(id);
+// 建立元素一律用 textContent，試算表文字不會被當成 HTML 執行。
+function el(tag, props, ...kids) {
+  const node = document.createElement(tag);
+  Object.entries(props || {}).forEach(([key, value]) => {
+    if (value == null || value === false) return;
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (key in node && key !== 'list' && typeof value !== 'string') node[key] = value;
+    else node.setAttribute(key, value === true ? '' : value);
+  });
+  kids.flat().forEach(kid => { if (kid != null && kid !== false) node.append(kid); });
+  return node;
+}
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
+  svg.setAttribute('class', 'ico'); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#i-' + name);
+  svg.append(use); return svg;
+}
+const remember = (key, value) => { try { if (value === undefined) return sessionStorage.getItem(key) || ''; if (value) sessionStorage.setItem(key, value); else sessionStorage.removeItem(key); } catch (error) { /* 瀏覽器不允許時，重新整理後要再登入 */ } return ''; };
+let token = '', me = '', data = null;
+
+// 所有後台功能都走 adminCall；登入過期時回到登入畫面，已經填的內容留在原處。
+const rpc = (name, payload) => new Promise((resolve, reject) => {
+  google.script.run.withSuccessHandler(resolve).withFailureHandler(() => reject(new Error('連線失敗，請檢查網路後再試一次。')))[name](payload);
+});
+async function call(action, payload) {
+  const raw = await rpc('adminCall', {token, action, data:payload || {}});
+  let result = null;
+  try { result = JSON.parse(raw); } catch (error) { throw new Error('後端沒有正確回應，請確認部署已切換到新版本。'); }
+  if (result.status === 'login') { showLogin(result.message, true); throw Object.assign(new Error(result.message), {login:true}); }
+  if (result.status !== 'success') throw new Error(result.message || '操作沒有完成，請再試一次。');
+  return result;
+}
+let toastTimer = 0;
+function toast(text) { clearTimeout(toastTimer); $('toast').textContent = text; toastTimer = setTimeout(() => { $('toast').textContent = ''; }, 5000); }
+
+// 按鈕處理中會停用並顯示進度，避免按兩次。
+async function working(button, task) {
+  if (button.disabled) return;
+  const spin = el('span', {class:'spin'}); button.disabled = true; button.prepend(spin);
+  try { return await task(); } finally { button.disabled = false; spin.remove(); }
+}
+function modal(options) {
+  const error = el('p', {class:'err', role:'alert'}), body = el('div', {class:'dlg-body'}, options.body), foot = el('div', {class:'dlg-foot'}, error);
+  const titleId = 'dlg-' + Math.random().toString(36).slice(2), opener = document.activeElement;
+  const node = el('dialog', {class:options.wide ? 'wide' : '', 'aria-labelledby':titleId},
+    el('div', {class:'dlg-head'}, el('h2', {id:titleId, text:options.title}), el('button', {type:'button', class:'btn btn-text btn-icon', 'aria-label':'關閉', onclick:() => leave()}, icon('x'))), body, foot);
+  let changed = false;
+  const close = () => { node.close(); node.remove(); if (opener && opener.isConnected) opener.focus(); };
+  const leave = () => {
+    if (node.querySelector('.dlg-foot .btn:disabled')) return; // 儲存中不關閉
+    if (!changed || !options.guard) { close(); return; }
+    error.replaceChildren('還沒儲存。', el('div', {class:'btns', style:'margin-top:8px'}, el('button', {type:'button', class:'btn', text:'繼續編輯', onclick:() => error.replaceChildren()}), el('button', {type:'button', class:'btn', style:'color:var(--red)', text:'放棄修改', onclick:close})));
+  };
+  body.addEventListener('input', () => { changed = true; });
+  node.addEventListener('cancel', event => { event.preventDefault(); leave(); });
+  const self = {node, body, close, error:text => { error.textContent = text || ''; }};
+  const buttons = (options.actions || []).map(action => {
+    const button = el('button', {type:'button', class:'btn ' + (action.kind || ''), text:action.text});
+    button.addEventListener('click', () => working(button, async () => {
+      self.error('');
+      try { if (await action.run(self) !== false) close(); } catch (problem) { self.error(problem.login ? '剛才登入過期，還沒有送出。請再按一次。' : problem.message); }
+    }));
+    return button;
+  });
+  if (buttons.length) foot.append(el('div', {class:'btns'}, buttons)); else foot.hidden = true;
+  document.body.append(node); node.showModal();
+  const first = node.querySelector('[autofocus]') || node.querySelector('.dlg-body input:not([type=checkbox]):not(:disabled),.dlg-body textarea,.dlg-body select'); if (first && options.focus !== false) first.focus();
+  return self;
+}
+let fieldSeq = 0;
+function field(label, control, hint) {
+  control.id = control.id || 'f' + (++fieldSeq);
+  const help = hint ? el('p', {class:'hint', id:control.id + '-h', text:hint}) : null; if (help) control.setAttribute('aria-describedby', help.id);
+  return el('div', {class:'field'}, el('label', {for:control.id, text:label}), control, help);
+}
+const input = props => el('input', Object.assign({class:'input', autocomplete:'off'}, props));
+const area = (value, rows, props) => { const node = el('textarea', Object.assign({class:'input', rows:String(rows)}, props)); node.value = value || ''; return node; };
+const select = (options, value) => { const node = el('select', {class:'select'}, options.map(([v, t]) => el('option', {value:v, text:t}))); if (value != null) node.value = value; return node; };
+const tick = (text, checked, small) => { const box = el('input', {type:'checkbox', checked:!!checked}); return {box, node:el('label', {class:'check'}, box, el('span', {}, text, small ? el('small', {text:small}) : null))}; };
+const kv = rows => el('dl', {class:'kv'}, rows.filter(row => row[1]).flatMap(([key, value]) => [el('dt', {text:key}), el('dd', {}, value)]));
+const loading = text => el('div', {class:'loading'}, el('span', {class:'spin'}), text);
+const empty = (title, text) => el('div', {class:'panel empty'}, el('b', {text:title}), text || '');
+function failed(host, error, again) { if (!error.login) host.replaceChildren(el('div', {class:'panel empty', role:'alert'}, el('b', {text:'載入失敗'}), error.message, el('div', {style:'margin-top:14px'}, el('button', {type:'button', class:'btn', text:'再試一次', onclick:again})))); }
+const head = (id, title, text) => el('div', {class:'head'}, el('h2', {id:'h-' + id, tabindex:'-1', text:title}), text ? el('p', {text}) : null);
+
+const todayTW = () => new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Taipei', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
+const dayName = ymd => { const d = new Date(ymd + 'T00:00:00Z'); return isNaN(d) ? '日期有誤' : (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '（' + '日一二三四五六'[d.getUTCDay()] + '）'; };
+const fullDay = ymd => (ymd.slice(0, 4) === todayTW().slice(0, 4) ? '' : ymd.slice(0, 4) + '/') + dayName(ymd);
+const normalize = value => String(value || '').normalize('NFKC').replace(/\s/g, '').toLowerCase();
+const venueName = id => { const venue = data && data.venues.find(v => v.id === id); return venue ? venue.name : id; };
+const STATUS = {'待審核':'pending', '審核通過':'approved', '協調中':'coord', '逾期違規':'overdue', '已結案':'done'};
+const tag = (text, kind) => el('span', {class:'tag ' + (kind || STATUS[text] || ''), text});
+const keyOf = b => [b.id, b.date, b.location, b.time, b.club].join('|');
+
+// ============================================================
+// 登入、選單、換頁
+// ============================================================
+let parked = [];
+function showLogin(message, expired) {
+  token = ''; remember('venue-admin', ''); $('app').hidden = true; $('login').hidden = false; $('loginError').textContent = message || '';
+  // 登入過期時，正在填的對話框先收起來，同一個人重新登入後再打開。
+  if (expired) document.querySelectorAll('dialog[open]').forEach(node => { parked.push(node); node.close(); }); else { document.querySelectorAll('dialog').forEach(node => node.remove()); parked = []; }
+  $('loginPassword').value = ''; ($('loginName').value ? $('loginPassword') : $('loginName')).focus();
+}
+$('loginForm').addEventListener('submit', event => {
+  event.preventDefault();
+  const name = $('loginName').value.trim(), password = $('loginPassword').value, error = $('loginError');
+  error.textContent = !name ? '請填你的姓名。' : !password ? '請填管理密碼。' : ''; if (error.textContent) return;
+  working($('loginButton'), async () => {
+    try {
+      const result = JSON.parse(await rpc('adminLogin', {name, password}));
+      if (result.status !== 'success') { error.textContent = result.message; $('loginPassword').select(); return; }
+      const same = data && me === result.name; token = result.token; me = result.name; remember('venue-admin', JSON.stringify({token, me})); $('loginPassword').value = '';
+      await enter(same);
+    } catch (problem) { error.textContent = problem instanceof SyntaxError ? '後端沒有正確回應，請確認部署已切換到新版本。' : problem.message; }
+  });
+});
+async function enter(keep) {
+  $('login').hidden = true; $('app').hidden = false; $('whoName').textContent = me;
+  const waiting = parked; parked = [];
+  if (keep) { // 登入過期後同一個人再登入，回到剛才的畫面，沒存的內容還在
+    if (document.querySelector('.page.on .loading')) PAGES[page]();
+    waiting.forEach(node => { if (node.isConnected) node.showModal(); }); return;
+  }
+  document.querySelectorAll('dialog').forEach(node => node.remove()); data = null; dirty = false; loaded = {}; go('bookings', true);
+}
+const menu = open => { $('whoMenu').hidden = !open; $('whoButton').setAttribute('aria-expanded', String(open)); };
+$('whoButton').addEventListener('click', () => { menu($('whoMenu').hidden); if (!$('whoMenu').hidden) $('menuLog').focus(); });
+document.addEventListener('click', event => { if (!event.target.closest('.who') || event.target.closest('.menu')) menu(false); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('whoMenu').hidden) { menu(false); $('whoButton').focus(); } });
+$('menuLog').addEventListener('click', () => go('log'));
+$('menuLogout').addEventListener('click', () => leaveDirty(async () => { try { await call('logout'); } catch (error) { console.warn(error); } data = null; showLogin('已登出。'); }));
+$('menuPassword').addEventListener('click', () => {
+  const now = input({type:'password', autocomplete:'current-password'}), next = input({type:'password', autocomplete:'new-password'}), again = input({type:'password', autocomplete:'new-password'});
+  modal({title:'更改管理密碼', body:[el('p', {class:'note', text:'這是大家共用的密碼。更改後所有人都要用新密碼重新登入。'}), field('目前的密碼', now), field('新密碼', next, '至少 10 個字'), field('再輸入一次新密碼', again)],
+    actions:[{text:'更改密碼', kind:'btn-main', run:async () => { if (next.value !== again.value) throw new Error('兩次輸入的新密碼不一樣。'); await call('changePassword', {current:now.value, next:next.value}); data = null; showLogin('密碼已更改，請用新密碼登入。'); }}]});
+});
+
+let page = '', dirty = false, loaded = {};
+const PAGES = {bookings:showBookings, checkout:showCheckout, penalty:showPenalty, settings:showSettings, notify:showNotify, log:showLog};
+function leaveDirty(next) {
+  if (!dirty) { next(); return; }
+  modal({title:'還有修改沒儲存', body:el('p', {text:'離開這一頁，剛才的修改會不見。'}), actions:[{text:'繼續編輯', run:() => {}}, {text:'放棄修改', kind:'btn-stop', run:() => { dirty = false; loaded = {}; setTimeout(next, 0); }}]});
+}
+function go(name, force) {
+  if (name === page && !force) return;
+  leaveDirty(() => {
+    page = name; document.querySelectorAll('.page').forEach(node => node.classList.toggle('on', node.id === 'p-' + name));
+    document.querySelectorAll('#nav button').forEach(node => { if (node.dataset.go === name) node.setAttribute('aria-current', 'page'); else node.removeAttribute('aria-current'); });
+    window.scrollTo(0, 0); PAGES[name]();
+  });
+}
+$('nav').addEventListener('click', event => { const button = event.target.closest('[data-go]'); if (button) go(button.dataset.go); });
+window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
+
+async function loadStart(force) {
+  if (data && !force) return data;
+  const result = await call('start'); data = result;
+  const pending = data.bookings.filter(b => b.status === '待審核' && b.date >= todayTW()).length, overdue = data.bookings.filter(b => b.overdue).length;
+  [['nPending', pending, '筆待審核'], ['nOverdue', overdue, '筆逾期未場復']].forEach(([id, count, text]) => { $(id).hidden = !count; $(id).replaceChildren(String(count), el('span', {class:'sr', text})); });
+  $('menuSheet').href = data.sheetUrl; return data;
+}
+// 清單頁共用的外框：標題、更新按鈕、內容。
+function listPage(id, build) {
+  const host = $('p-' + id);
+  const run = async force => {
+    if (!data || force) host.replaceChildren(head(id, {bookings:'借用', checkout:'場復'}[id]), loading('讀取借用資料'));
+    try { await loadStart(force); host.replaceChildren(...build(() => run(true))); } catch (error) { failed(host, error, () => run(true)); }
+  };
+  run(false);
+}
+async function reload() { await loadStart(true); if (page === 'bookings' || page === 'checkout') PAGES[page](); }
+
+// ============================================================
+// 借用
+// ============================================================
+const view = {bookings:{tab:'pending', q:'', venue:'', limit:40}, checkout:{tab:'', q:'', venue:'', limit:40}};
+let selected = new Set();
+const matches = (b, v) => (!v.venue || b.location === v.venue) && (!v.q || [b.club, b.contact, b.lineId, b.email, b.id].some(text => normalize(text).includes(normalize(v.q))));
+const byDate = (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
+function venueOptions() { const ids = data.venues.map(v => v.id); data.bookings.forEach(b => { if (b.location && !ids.includes(b.location)) ids.push(b.location); }); return [['', '全部場地']].concat(ids.map(id => [id, venueName(id)])); }
+function tools(v, tabs, draw, refresh) {
+  const search = input({type:'search', placeholder:'搜尋單位、聯絡人、LINE ID 或 Email', 'aria-label':'搜尋單位、聯絡人、LINE ID 或 Email'}); search.value = v.q;
+  search.addEventListener('input', () => { v.q = search.value; v.limit = 40; draw(); });
+  const venue = select(venueOptions(), v.venue); venue.setAttribute('aria-label', '場地'); venue.addEventListener('change', () => { v.venue = venue.value; v.limit = 40; draw(); });
+  const chips = el('div', {class:'chips', role:'group', 'aria-label':'狀態'}, tabs.map(([key, text, count]) => el('button', {type:'button', class:'chip', 'aria-pressed':String(v.tab === key), 'data-tab':key, onclick:event => { v.tab = key; v.limit = 40; selected.clear(); chips.querySelectorAll('.chip').forEach(chip => chip.setAttribute('aria-pressed', String(chip === event.currentTarget))); draw(); }}, text, el('span', {class:'num', text:String(count)}))),
+    el('button', {type:'button', class:'btn btn-text', onclick:refresh}, icon('redo'), '更新'));
+  return [chips, el('div', {class:'filters'}, search, venue)];
+}
+function bookingRow(b, options) {
+  const o = options || {}, box = o.pick ? el('label', {class:'pick'}, el('input', {type:'checkbox', checked:selected.has(keyOf(b)), 'aria-label':'選取 ' + b.club + ' ' + dayName(b.date), onchange:event => { if (event.target.checked) selected.add(keyOf(b)); else selected.delete(keyOf(b)); o.pick(); }})) : null;
+  return el('li', {class:'row' + (box ? '' : ' plain') + (selected.has(keyOf(b)) ? ' sel' : '')}, box,
+    el('div', {class:'row-main'}, el('span', {class:'num row-when'}, el('span', {text:fullDay(b.date)}), el('span', {text:b.time})), el('b', {text:b.club}), el('small', {text:venueName(b.location) + (b.contact ? '，' + b.contact : '')}), o.extra ? el('small', {}, o.extra) : null),
+    tag(b.overdue ? '逾期未場復' : b.status, b.overdue ? 'overdue' : ''),
+    el('div', {class:'row-act'}, o.buttons || [], el('button', {type:'button', class:'btn', text:'詳細資料', 'aria-label':'詳細資料：' + b.club + ' ' + dayName(b.date), onclick:() => openBooking(b)})));
+}
+function rowsBlock(list, v, draw, options) {
+  const shown = list.slice(0, v.limit);
+  return [el('ul', {class:'rows'}, shown.map(b => bookingRow(b, options(b)))), list.length > shown.length ? el('button', {type:'button', class:'btn', style:'width:100%', text:'再顯示 ' + Math.min(40, list.length - shown.length) + ' 筆（還有 ' + (list.length - shown.length) + ' 筆）', onclick:() => { v.limit += 40; draw(); }}) : null].filter(Boolean);
+}
+function showBookings() {
+  selected.clear();
+  listPage('bookings', refresh => {
+    const v = view.bookings, today = todayTW(), all = data.bookings, days = data.limits.autoApproveDays;
+    const groups = {pending:all.filter(b => b.status === '待審核' && b.date >= today).sort(byDate), coord:all.filter(b => b.status === '協調中').sort(byDate), approved:all.filter(b => b.status === '審核通過' && b.date >= today).sort(byDate), all:all.slice().sort((a, b) => byDate(b, a))};
+    const list = el('div'), bar = el('div', {class:'bar', hidden:true, role:'region', 'aria-label':'批次處理'});
+    const pickBar = () => {
+      const chosen = groups.pending.filter(b => selected.has(keyOf(b))); bar.hidden = !chosen.length;
+      bar.replaceChildren(el('b', {text:'已選 ' + chosen.length + ' 筆'}), el('button', {type:'button', class:'btn btn-main', text:'核准', onclick:() => changeStatus(chosen, '審核通過')}), el('button', {type:'button', class:'btn', text:'退回', onclick:() => changeStatus(chosen, '退回')}));
+      list.querySelectorAll('.row').forEach(row => { const box = row.querySelector('.pick input'); if (box) row.classList.toggle('sel', box.checked); });
+    };
+    const draw = () => {
+      const rows = groups[v.tab].filter(b => matches(b, v)), pending = v.tab === 'pending';
+      if (!rows.length) { list.replaceChildren(empty(v.q || v.venue ? '找不到符合的借用' : {pending:'沒有等待審核的申請', coord:'沒有協調中的借用', approved:'沒有即將到來的借用', all:'還沒有任何借用'}[v.tab])); bar.hidden = true; return; }
+      const allBox = pending && rows.length > 1 ? el('label', {class:'all'}, el('input', {type:'checkbox', onchange:event => { rows.slice(0, 50).forEach(b => event.target.checked ? selected.add(keyOf(b)) : selected.delete(keyOf(b))); list.querySelectorAll('.pick input').forEach((box, i) => { box.checked = event.target.checked && i < 50; }); pickBar(); }}), '全選') : null;
+      list.replaceChildren(...[allBox, ...rowsBlock(rows, v, draw, b => pending ? {pick:pickBar, buttons:[el('button', {type:'button', class:'btn btn-main', text:'核准', 'aria-label':'核准 ' + b.club + ' ' + dayName(b.date), onclick:() => changeStatus([b], '審核通過')}), el('button', {type:'button', class:'btn', text:'退回', 'aria-label':'退回 ' + b.club + ' ' + dayName(b.date), onclick:() => changeStatus([b], '退回')})]} : {})].filter(Boolean));
+      pickBar();
+    };
+    draw();
+    return [head('bookings', groups.pending.length ? groups.pending.length + ' 筆等你審核' : '沒有等待審核的申請', days ? '借用日在 ' + days + ' 天內（含當天）的申請，每天中午會自動核准。不能借的請先退回。' : '自動核准已關閉，每一筆都要手動核准。'),
+      ...tools(v, [['pending', '待審核', groups.pending.length], ['coord', '協調中', groups.coord.length], ['approved', '已核准', groups.approved.length], ['all', '全部', all.length]], draw, refresh), list, bar];
+  });
+}
+const NEXT = {'待審核':['審核通過', '退回', '已取消'], '審核通過':['協調中', '已結案', '已取消'], '協調中':['審核通過', '退回', '已結案', '已取消'], '逾期違規':['已結案'], '退回':['審核通過'], '已取消':['審核通過']};
+const ACT = {'審核通過':'核准', '退回':'退回', '已取消':'取消借用', '協調中':'標記協調中', '已結案':'人工結案'};
+function openBooking(b) {
+  const box = modal({title:b.club, focus:false, body:[el('div', {style:'margin-bottom:12px'}, tag(b.overdue ? '逾期未場復' : b.status, b.overdue ? 'overdue' : '')),
+    kv([['借用時間', fullDay(b.date) + ' ' + b.time], ['場地', venueName(b.location)], ['聯絡人', b.contact], ['LINE ID', b.lineId], ['Email', b.email && el('a', {class:'link', href:'mailto:' + b.email, text:b.email})], ['申請時間', b.appliedAt], ['活動申請單', b.formUrl && el('a', {class:'link', href:b.formUrl, rel:'noopener', text:'開啟檔案'})], ['場復期限', ['審核通過', '協調中', '逾期違規'].includes(b.status) && b.deadline], ['首次場復', b.completedAt], ['處理說明', b.note], ['預約編號', b.id]]),
+    el('div', {class:'btns', style:'margin-top:16px'}, b.folderUrl ? el('button', {type:'button', class:'btn', onclick:() => openPhotos(b)}, icon('cam'), '看場復照片') : null,
+      (NEXT[b.status] || []).map(status => el('button', {type:'button', class:'btn' + (status === '審核通過' ? ' btn-main' : ''), text:status === '審核通過' && ['退回', '已取消'].includes(b.status) ? '恢復並核准' : ACT[status], onclick:() => { box.close(); changeStatus([b], status); }})))]});
+}
+function changeStatus(list, status) {
+  const verb = ACT[status], many = list.length > 1, needReason = ['退回', '已取消'].includes(status), notifies = ['審核通過', '退回', '已取消'].includes(status);
+  const reason = area('', 3, {maxlength:'300'}), noMail = list.filter(b => !b.email.includes('@')).length;
+  const mail = tick('寄信通知聯絡人', true, (data.lineReady ? '議會 LINE 群組也會收到。' : '') + (noMail ? noMail + ' 筆沒有留 Email，要另外聯絡。' : ''));
+  const about = {'協調中':'只改狀態，不會寄信。', '已結案':'用在照片用別的方式收到，或不需要照片的時候。' + (list.some(b => b.overdue) ? '已經成立的記點不會跟著消失，要更正請到「記點」。' : '')}[status];
+  modal({title:many ? verb + ' ' + list.length + ' 筆借用？' : verb + '「' + list[0].club + '」的借用？', guard:true, focus:needReason,
+    body:[el('ul', {style:'margin-bottom:14px'}, list.slice(0, 6).map(b => el('li', {}, el('span', {class:'num', style:'font-size:18px', text:fullDay(b.date) + ' ' + b.time}), '　' + venueName(b.location) + (many ? '，' + b.club : ''))), list.length > 6 ? el('li', {class:'hint', text:'還有 ' + (list.length - 6) + ' 筆'}) : null),
+      about ? el('p', {class:'note', text:about}) : null, needReason || status === '已結案' ? field(needReason ? '原因' : '備註（可不填）', reason, needReason ? '會寫在通知信裡，社團在自己的紀錄也看得到。' : '社團在自己的紀錄看得到。') : null, notifies ? mail.node : null],
+    actions:[{text:'先不要', run:() => {}}, {text:verb, kind:needReason ? 'btn-stop' : 'btn-main', run:async box => {
+      if (needReason && !reason.value.trim()) { reason.focus(); throw new Error('請填寫原因。'); }
+      const result = await call('setStatus', {bookings:list.map(b => ({id:b.id, date:b.date, location:b.location, time:b.time, club:b.club, status:b.status})), status, reason:reason.value.trim(), notify:mail.box.checked});
+      selected.clear(); box.close(); await reload().catch(error => { if (!error.login) toast('已完成，但清單沒有更新。請按「更新」。'); });
+      if (result.failed.length || result.unsent.length) modal({title:result.done ? '完成 ' + result.done + ' 筆，有些需要你處理' : '沒有完成', focus:false, body:[
+        result.failed.length ? [el('h3', {text:'沒有更改'}), el('ul', {style:'margin-bottom:14px'}, result.failed.map(item => el('li', {class:'item'}, el('span', {}, el('b', {text:item.booking}), item.message))))] : null,
+        result.unsent.length ? [el('h3', {text:'狀態已更改，但沒有寄出通知信'}), el('p', {class:'hint', text:'沒有留 Email，或今天的寄信額度用完了，請另外聯絡。'}), el('ul', {}, result.unsent.map(text => el('li', {class:'item', text})))] : null].flat().filter(Boolean), actions:[{text:'知道了', kind:'btn-main', run:() => {}}]});
+      else toast('已' + verb + (many ? ' ' + result.done + ' 筆' : '') + (notifies && mail.box.checked ? '，通知信已寄出。' : '。'));
+      return false;
+    }}]});
+}
+
+// ============================================================
+// 場復
+// ============================================================
+function showCheckout() {
+  listPage('checkout', refresh => {
+    const v = view.checkout, today = todayTW(), all = data.bookings;
+    const groups = {overdue:all.filter(b => b.overdue).sort(byDate), todo:all.filter(b => !b.overdue && ['審核通過', '協調中'].includes(b.status) && b.date <= today).sort(byDate), done:all.filter(b => b.status === '已結案').sort((a, b) => byDate(b, a))};
+    if (!v.tab) v.tab = groups.overdue.length ? 'overdue' : 'done';
+    const list = el('div');
+    const draw = () => {
+      const rows = groups[v.tab].filter(b => matches(b, v));
+      if (!rows.length) { list.replaceChildren(empty(v.q || v.venue ? '找不到符合的借用' : {overdue:'沒有逾期未場復的借用', todo:'沒有等待場復的借用', done:'還沒有結案的借用'}[v.tab])); return; }
+      list.replaceChildren(...rowsBlock(rows, v, draw, b => ({extra:b.completedAt ? '首次場復 ' + b.completedAt : b.status === '已結案' ? '沒有場復時間' : '期限 ' + b.deadline,
+        buttons:[b.folderUrl ? el('button', {type:'button', class:'btn' + (v.tab === 'done' ? ' btn-main' : ''), text:'看照片', 'aria-label':'看照片：' + b.club + ' ' + dayName(b.date), onclick:() => openPhotos(b)}) : null, v.tab === 'done' ? null : el('button', {type:'button', class:'btn', text:'人工結案', 'aria-label':'人工結案：' + b.club + ' ' + dayName(b.date), onclick:() => changeStatus([b], '已結案')})]})));
+    };
+    draw();
+    return [head('checkout', groups.overdue.length ? groups.overdue.length + ' 筆逾期未場復' : '沒有逾期未場復的借用', '社團上傳照片後會自動結案。照片有問題時，請直接聯絡社團重新上傳，要記點請到「記點」。'),
+      ...tools(v, [['overdue', '逾期', groups.overdue.length], ['todo', '待場復', groups.todo.length], ['done', '已結案', groups.done.length]], draw, refresh), list];
+  });
+}
+async function openPhotos(b) {
+  const body = el('div', {}, loading('讀取照片'));
+  const key = {id:b.id, date:b.date, location:b.location, time:b.time, club:b.club};
+  modal({title:b.club + ' ' + fullDay(b.date) + ' ' + b.time, wide:true, focus:false, body});
+  try {
+    const photos = (await call('photos', {booking:key})).photos, cache = {};
+    const folder = el('a', {class:'btn', href:b.folderUrl, rel:'noopener', text:'在雲端硬碟開啟'});
+    const grid = () => {
+      if (!photos.length) { body.replaceChildren(el('p', {class:'note warn', text:'資料夾裡沒有照片，可能已被移動或刪除。'}), folder); return; }
+      body.replaceChildren(el('p', {class:'hint', style:'margin-bottom:12px', text:venueName(b.location) + '，共 ' + photos.length + ' 張。首次場復 ' + (b.completedAt || '時間沒有記錄') + '，期限 ' + b.deadline + '。'}),
+        el('div', {class:'shots'}, photos.map((photo, index) => el('button', {type:'button', onclick:() => big(index)}, photo.thumbnail ? el('img', {src:photo.thumbnail, alt:photo.label}) : el('div', {class:'noimg', text:'點開看照片'}), el('span', {}, photo.label, el('small', {text:'上傳 ' + photo.uploadedAt}))))), el('div', {class:'btns', style:'margin-top:14px'}, folder));
+    };
+    const big = async index => {
+      const photo = photos[index], box = el('div', {class:'big-box'}, loading('讀取原圖')), step = n => el('button', {type:'button', class:'btn', disabled:!photos[index + n], onclick:() => big(index + n)}, n < 0 ? icon('left') : null, n < 0 ? '上一張' : '下一張', n > 0 ? icon('right') : null);
+      const back = el('button', {type:'button', class:'btn', text:'全部照片', onclick:grid});
+      body.replaceChildren(el('p', {style:'margin-bottom:8px;font-weight:600', text:(index + 1) + ' / ' + photos.length + '　' + photo.label + '（上傳 ' + photo.uploadedAt + '）'}), box, el('div', {class:'btns', style:'margin-top:12px'}, step(-1), back, step(1))); back.focus();
+      try {
+        if (!cache[photo.fileId]) { const file = await call('photo', {booking:key, fileId:photo.fileId}); cache[photo.fileId] = 'data:' + file.mimeType + ';base64,' + file.base64; }
+        const picture = el('img', {class:'big', src:cache[photo.fileId], alt:photo.label}); picture.addEventListener('error', () => box.replaceChildren(el('p', {class:'note warn', text:'瀏覽器不能顯示這種格式，請從雲端硬碟開啟。'}))); if (box.isConnected) box.replaceChildren(picture);
+      } catch (error) { if (!error.login) box.replaceChildren(el('div', {class:'empty', role:'alert'}, el('b', {text:'照片沒有載入'}), error.message, el('div', {style:'margin-top:12px'}, el('button', {type:'button', class:'btn', text:'再試一次', onclick:() => big(index)})))); }
+    };
+    grid();
+  } catch (error) { if (!error.login) body.replaceChildren(el('p', {class:'err', role:'alert', text:error.message})); }
+}
+
+// ============================================================
+// 記點
+// ============================================================
+async function showPenalty() {
+  const host = $('p-penalty'); host.replaceChildren(head('penalty', '記點'), loading('讀取記點紀錄'));
+  try {
+    const [result] = await Promise.all([call('penalties'), loadStart(false)]);
+    const byClub = new Map(); result.ledger.forEach(item => { if (!byClub.has(item.club)) byClub.set(item.club, []); byClub.get(item.club).push(item); });
+    const records = result.records.slice(); byClub.forEach((items, club) => { if (!records.some(r => r.club === club)) records.push({club, points:0, totalPoints:items.length, status:'正常', overdueBookings:[], violationHistory:[]}); });
+    const stopped = r => r.status === '停權中', due = r => (r.overdueBookings || []).filter(b => b.status === '未完成場復').length;
+    records.sort((a, b) => stopped(b) - stopped(a) || b.points - a.points || b.totalPoints - a.totalPoints);
+    const search = input({type:'search', placeholder:'輸入單位名稱', 'aria-label':'搜尋單位'}), list = el('div');
+    const draw = () => {
+      const rows = records.filter(r => normalize(r.club).includes(normalize(search.value)));
+      if (!rows.length) { list.replaceChildren(empty(search.value ? '這個單位沒有記點' : '目前沒有單位被記點')); return; }
+      list.replaceChildren(...rows.map(r => {
+        const items = byClub.get(r.club) || [], waiting = due(r);
+        return el('article', {class:'panel'}, el('div', {class:'panel-head', style:'margin-bottom:0'}, el('h3', {text:r.club}), stopped(r) ? tag('停權中', 'overdue') : r.totalPoints ? tag('已有記點', 'pending') : tag('待場復', 'todo')),
+          el('div', {class:'pen-nums'}, el('span', {}, data.words['本期'], el('b', {class:'num', text:String(r.points)}), '點'), el('span', {}, '累計', el('b', {class:'num', text:String(r.totalPoints)}), '點')),
+          stopped(r) ? el('p', {style:'font-weight:600;color:var(--red);margin-bottom:8px', text:r.manualSuspension ? '手動停權。要解除，請到試算表的「違規紀錄」修改。' : '恢復借用：' + String(r.suspensionUntil).slice(0, 16)}) : null,
+          waiting ? el('p', {class:'hint', style:'margin-bottom:8px', text:'還有 ' + waiting + ' 筆借用沒有完成場復，請到「場復」處理。'}) : null,
+          items.map(item => el('div', {class:'item'}, el('div', {}, el('b', {text:item.at + '，' + item.points + ' 點'}), item.reason || '逾期未完成場復', item.manual ? el('span', {class:'hint', text:'（手動記點）'}) : null), el('button', {type:'button', class:'btn btn-text red', text:'更正', 'aria-label':'更正 ' + item.club + ' ' + item.at + ' 的記點', onclick:() => fixPenalty(item)}))),
+          !items.length && r.totalPoints ? el('p', {class:'hint', text:'明細每小時更新一次；如果是舊分頁「違規紀錄」的資料，請在試算表修改。'}) : null);
+      }));
+    };
+    search.addEventListener('input', draw); draw();
+    const count = records.filter(stopped).length;
+    host.replaceChildren(head('penalty', count ? count + ' 個單位停權中' : '沒有單位停權中', useWords(PENALTY_TEXT, data.words) + '其他違規在這裡手動記。'),
+      el('div', {class:'panel-head'}, el('div', {style:'flex:1 1 220px'}, search), el('button', {type:'button', class:'btn btn-main', onclick:addPenalty}, icon('plus'), '手動記點'), el('button', {type:'button', class:'btn', text:'修改處罰規則', onclick:() => { settingTab = 'penaltyRules'; go('settings'); }})), list);
+  } catch (error) { failed(host, error, showPenalty); }
+}
+function unitOptions() { const groups = new Map(); data.units.filter(u => u.enabled).forEach(u => { if (!groups.has(u.category)) groups.set(u.category, []); groups.get(u.category).push(u); }); return groups; }
+function addPenalty() {
+  const unit = el('select', {class:'select'}, el('option', {value:'', text:'請選擇'}), [...unitOptions()].map(([category, units]) => el('optgroup', {label:category}, units.map(u => el('option', {value:u.id, text:u.name})))));
+  const date = input({type:'date'}), time = input({type:'time'}), reason = area('', 3, {maxlength:'300'}), points = input({type:'number', min:'1', max:'50', inputmode:'numeric'}); points.value = '1'; date.value = todayTW(); date.max = todayTW(); time.value = '12:00';
+  modal({title:'手動記點', guard:true, body:[field('單位', unit), el('div', {class:'two'}, field('違規日期', date), field('時間', time)), field('記幾點', points, '目前累計 ' + data.limits.suspendCount + ' 點會停權。要立即停權，就填 ' + data.limits.suspendCount + '。'), field('違規原因', reason, '同學在「記點停權」頁看得到。'), el('p', {class:'note', text:'系統不會寄信給社團，請另外告知。'})],
+    actions:[{text:'確定記點', kind:'btn-main', run:async () => { if (!unit.value) throw new Error('請選擇單位。'); await call('addPenalty', {unitId:unit.value, date:date.value, time:time.value, points:points.value, reason:reason.value}); toast('已記點。'); showPenalty(); }}]});
+}
+function fixPenalty(item) {
+  const reason = area('', 2, {maxlength:'300'});
+  modal({title:'刪除這筆記點？', guard:true, body:[kv([['單位', item.club], ['成立時間', item.at], ['點數', item.points + ' 點'], ['原因', item.reason]]), el('div', {style:'height:14px'}), field('更正原因', reason, '會寫進操作紀錄。刪除後點數和停權會重新計算。')],
+    actions:[{text:'保留', run:() => {}}, {text:'刪除記點', kind:'btn-stop', run:async () => { await call('removePenalty', {key:item.key, reason:reason.value}); toast('已刪除記點。'); showPenalty(); }}]});
+}
+
+// ============================================================
+// 設定
+// ============================================================
+let settingTab = 'venues', settings = null;
+const TABS = [['venues', '場地'], ['units', '社團'], ['notices', '停止借用'], ['articles', '借用辦法'], ['penaltyRules', '處罰規則'], ['limits', '系統規定']];
+async function showSettings(force) {
+  const host = $('p-settings');
+  const tabs = el('div', {class:'chips', role:'tablist', 'aria-label':'設定項目'}, TABS.map(([key, text]) => el('button', {type:'button', class:'chip', role:'tab', id:'t-' + key, 'aria-selected':String(settingTab === key), 'aria-controls':'settingBody', text, onclick:() => { if (key !== settingTab) leaveDirty(() => { settingTab = key; showSettings(); $('t-' + key).focus(); }); }})));
+  const body = el('div', {id:'settingBody', role:'tabpanel', 'aria-labelledby':'t-' + settingTab}, loading('讀取設定'));
+  host.replaceChildren(head('settings', '設定', '改完馬上生效，同學重新整理網頁就會看到。'), tabs, body);
+  try {
+    if (!settings || !loaded.settings || force) { const [result] = await Promise.all([call('settings'), loadStart(force)]); settings = result; loaded.settings = true; }
+    body.replaceChildren(...{venues:venueTab, units:unitTab, notices:noticeTab, articles:articleTab, penaltyRules:penaltyRuleTab, limits:limitTab}[settingTab]().filter(Boolean));
+  } catch (error) { failed(body, error, () => showSettings(true)); }
+}
+async function settingsSaved(text) { data = null; loaded = {}; toast(text); await showSettings(true); }
+function venueTab() {
+  return [el('div', {class:'panel-head'}, el('p', {class:'hint', style:'flex:1 1 240px', text:'停用的場地不能再登記，過去的紀錄會保留。'}), el('button', {type:'button', class:'btn btn-main', onclick:() => editVenue(null)}, icon('plus'), '新增場地')),
+    el('ul', {class:'rows'}, settings.venues.map(v => el('li', {class:'row mini'}, el('div', {class:'row-main'}, el('b', {text:v.name}), el('small', {text:'簡稱 ' + v.short + (v.keyPhotos ? '，要拍鑰匙' : '') + (v.rules.length ? '，有 ' + v.rules.length + ' 條專屬規範' : '')})), v.enabled ? tag('開放登記', 'done') : tag('停用'), el('div', {class:'row-act'}, el('button', {type:'button', class:'btn', text:'修改', 'aria-label':'修改 ' + v.name, onclick:() => editVenue(v)})))))];
+}
+function editVenue(v) {
+  const id = input({maxlength:'40', disabled:!!v}), name = input({maxlength:'40'}), short = input({maxlength:'6'}), rules = area(v ? v.rules.join('\n') : '', 5), example = input({type:'url', placeholder:'https://'});
+  id.value = v ? v.id : ''; name.value = v ? v.name : ''; short.value = v ? v.short : ''; example.value = v ? v.example : '';
+  const enabled = tick('開放登記', !v || v.enabled), keys = tick('場復要多拍鑰匙和使用表', v && v.keyPhotos, '像 B2 多功能教室，要拍借用時和歸還時的鑰匙。');
+  modal({title:v ? '修改場地' : '新增場地', guard:true, body:[field('場地名稱', id, v ? '過去的借用用這個名稱記錄，所以不能改。要換名字請改「顯示名稱」。' : '存進紀錄用的名稱，新增後不能改，例如「2F會議室」。'), field('顯示名稱', name, '同學在網頁上看到的名稱。'), field('簡稱', short, '最多 6 個字，用在按鈕和行事曆。'), enabled.node, keys.node, field('借用規範（可不填）', rules, '一行一條，同學登記這個場地時要勾選同意。'), field('拍攝範例圖片網址（可不填）', example)],
+    actions:[{text:v ? '儲存' : '新增場地', kind:'btn-main', run:async () => { await call('saveVenue', {create:!v, venue:{id:id.value, name:name.value, short:short.value, enabled:enabled.box.checked, keyPhotos:keys.box.checked, rules:rules.value, example:example.value}}); settingsSaved(v ? '場地已更新。' : '場地已新增。'); }}]});
+}
+let unitQuery = '';
+function unitTab() {
+  const search = input({type:'search', placeholder:'輸入單位名稱', 'aria-label':'搜尋單位'}), list = el('div'); search.value = unitQuery;
+  const draw = () => {
+    unitQuery = search.value; const q = normalize(unitQuery), found = data.units.filter(u => !q || normalize(u.name + u.category + u.aliases).includes(q)), groups = new Map();
+    found.forEach(u => { if (!groups.has(u.category)) groups.set(u.category, []); groups.get(u.category).push(u); });
+    list.replaceChildren(found.length ? el('div', {class:'rows'}, [...groups].flatMap(([category, units]) => [el('h3', {class:'grp', text:category + '　' + units.length}), ...units.map(u => el('div', {class:'row mini'}, el('div', {class:'row-main'}, el('b', {text:u.name}), u.aliases ? el('small', {text:'舊名：' + u.aliases.split('|').join('、')}) : null), u.enabled ? el('span') : tag('停用'), el('div', {class:'row-act'}, el('button', {type:'button', class:'btn', text:'修改', 'aria-label':'修改 ' + u.name, onclick:() => editUnit(u)}))))])) : empty('找不到這個單位', '確認名稱，或按「新增單位」。'));
+  };
+  search.addEventListener('input', draw); draw();
+  return [el('div', {class:'panel-head'}, el('div', {style:'flex:1 1 220px'}, search), el('button', {type:'button', class:'btn btn-main', onclick:() => editUnit(null)}, icon('plus'), '新增單位')), list];
+}
+function editUnit(u) {
+  const kinds = [...new Set(data.units.map(x => x.category))], listId = 'kinds' + (++fieldSeq);
+  const category = input({maxlength:'40', list:listId}), name = input({maxlength:'60'}), aliases = area(u ? u.aliases.split('|').filter(Boolean).join('\n') : '', 2), enabled = tick('啟用', !u || u.enabled, '停用後不能登記，過去的紀錄會保留。');
+  category.value = u ? u.category : ''; name.value = u ? u.name : '';
+  modal({title:u ? '修改單位' : '新增單位', guard:true, body:[field('名稱', name, u ? '改名時會自動把原本的名稱留在舊名稱，過去的借用和記點還是算同一個單位。' : ''), field('類別', category, '可以選現有的，也可以輸入新的。'), el('datalist', {id:listId}, kinds.map(value => el('option', {value}))), field('舊名稱（可不填）', aliases, '一行一個。'), enabled.node],
+    actions:[{text:u ? '儲存' : '新增單位', kind:'btn-main', run:async () => { await call('saveUnit', {create:!u, unit:{id:u ? u.id : '', category:category.value, name:name.value, aliases:aliases.value, enabled:enabled.box.checked}}); settingsSaved(u ? '單位已更新。' : '單位已新增。'); }}]});
+}
+function noticeTab() {
+  const today = todayTW(), list = settings.notices.slice().sort((a, b) => b.from.localeCompare(a.from));
+  return [el('div', {class:'panel-head'}, el('p', {class:'hint', style:'flex:1 1 240px', text:'公告期間同學不能登記那個場地，網頁上會顯示原因。'}), el('button', {type:'button', class:'btn btn-main', onclick:addNotice}, icon('plus'), '新增公告')),
+    list.length ? el('ul', {class:'rows'}, list.map(n => el('li', {class:'row mini'}, el('div', {class:'row-main'}, el('span', {class:'num row-when', text:fullDay(n.from) + (n.to === n.from ? '' : ' 至 ' + fullDay(n.to))}), el('b', {text:venueName(n.venue)}), el('small', {text:n.reason})), n.to < today ? tag('已結束') : n.from > today ? tag('還沒開始', 'todo') : tag('停借中', 'overdue'),
+      el('div', {class:'row-act'}, el('button', {type:'button', class:'btn btn-text red', text:'刪除', 'aria-label':'刪除 ' + venueName(n.venue) + ' ' + fullDay(n.from) + ' 的公告', onclick:() => modal({title:'刪除這則公告？', focus:false, body:[el('p', {text:venueName(n.venue) + '，' + fullDay(n.from) + ' 至 ' + fullDay(n.to) + '：' + n.reason}), n.to >= today ? el('p', {class:'hint', style:'margin-top:6px', text:'刪除後，這段時間會重新開放登記。'}) : null], actions:[{text:'保留', run:() => {}}, {text:'刪除公告', kind:'btn-stop', run:async () => { await call('removeNotice', n); settingsSaved('公告已刪除。'); }}]})}))))) : empty('目前沒有公告')];
+}
+function addNotice() {
+  const venue = select(settings.venues.map(v => [v.id, v.name])), from = input({type:'date'}), to = input({type:'date'}), reason = input({maxlength:'200'}); from.value = to.value = todayTW();
+  from.addEventListener('change', () => { if (to.value < from.value) to.value = from.value; });
+  modal({title:'新增停止借用公告', guard:true, body:[field('場地', venue), el('div', {class:'two'}, field('開始日期', from), field('結束日期', to)), field('原因', reason, '會顯示給同學看，例如「地板打蠟」。')],
+    actions:[{text:'新增公告', kind:'btn-main', run:async box => {
+      const result = await call('addNotice', {venue:venue.value, from:from.value, to:to.value, reason:reason.value}); box.close(); await settingsSaved('公告已新增。');
+      if (result.affected.length) modal({title:'有 ' + result.affected.length + ' 筆借用在公告期間', focus:false, body:[el('p', {style:'margin-bottom:8px', text:'這些借用不會自動取消。'}), el('ul', {}, result.affected.map(b => el('li', {class:'item'}, el('span', {}, el('b', {text:b.club}), fullDay(b.date) + ' ' + b.time), tag(b.status))))],
+        actions:[{text:'之後再處理', run:() => {}}, {text:'取消並通知社團', kind:'btn-stop', run:() => { setTimeout(() => changeStatus(result.affected, '已取消'), 0); }}]});
+      return false;
+    }}]});
+}
+function articleTab() {
+  const items = settings.articles.map(a => ({text:a.text, show:a.show})), list = el('div'), error = el('p', {class:'err', role:'alert'}), save = el('button', {type:'button', class:'btn btn-main', text:'儲存借用辦法', disabled:!dirty});
+  const touch = () => { dirty = true; save.disabled = false; };
+  const move = (from, to) => { items.splice(to, 0, items.splice(from, 1)[0]); touch(); draw(); const button = list.children[to].querySelector(to < from ? '[data-up]' : '[data-down]'); (button.disabled ? list.children[to].querySelector('textarea') : button).focus(); };
+  const draw = () => list.replaceChildren(...items.map((item, i) => {
+    const text = area(item.text, Math.min(6, Math.max(2, Math.ceil(item.text.length / 34))), {maxlength:'2000', 'aria-label':'第 ' + (i + 1) + ' 條'}), show = tick('顯示給同學', item.show), box = el('div', {class:'art' + (item.show ? '' : ' off')});
+    text.addEventListener('input', () => { item.text = text.value; touch(); }); show.box.addEventListener('change', () => { item.show = show.box.checked; box.classList.toggle('off', !item.show); touch(); });
+    const small = (name, label, off, run, attr) => el('button', Object.assign({type:'button', class:'btn btn-text btn-icon', 'aria-label':label, disabled:off, onclick:run}, attr), icon(name));
+    box.append(el('div', {class:'art-top'}, el('b', {text:'第 ' + (i + 1) + ' 條'}), small('up', '第 ' + (i + 1) + ' 條往上移', i === 0, () => move(i, i - 1), {'data-up':''}), small('down', '第 ' + (i + 1) + ' 條往下移', i === items.length - 1, () => move(i, i + 1), {'data-down':''}), small('x', '刪除第 ' + (i + 1) + ' 條', items.length === 1, () => { items.splice(i, 1); touch(); draw(); (list.children[Math.min(i, items.length - 1)] || list).querySelector('textarea').focus(); })), text, show.node); return box;
+  }));
+  draw();
+  save.addEventListener('click', () => working(save, async () => { error.textContent = ''; try { await call('saveArticles', {articles:items}); dirty = false; await settingsSaved('借用辦法已更新。'); } catch (problem) { if (!problem.login) error.textContent = problem.message; } }));
+  return [el('div', {class:'note'}, el('p', {text:'要變成紅色粗體的字，前後各加兩個星號，例如 **不得轉借**。'}), el('details', {style:'margin-top:6px'}, el('summary', {style:'cursor:pointer;font-weight:600;min-height:32px', text:'會自動換成目前規定的文字'}), el('p', {style:'margin:4px 0 8px', text:'條文裡寫大括號的部分，會跟著「系統規定」和「處罰規則」改變。'}), kv(Object.entries(settings.words).map(([key, value]) => ['{' + key + '}', String(value)])))),
+    list, el('button', {type:'button', class:'btn', style:'width:100%;margin-bottom:16px', onclick:() => { items.push({text:'', show:true}); touch(); draw(); list.lastElementChild.querySelector('textarea').focus(); }}, icon('plus'), '新增一條'), error, el('div', {class:'btns', style:'margin-top:8px'}, save)];
+}
+// 規定欄位：時間、整數或選項。回傳每一列和目前填的值。
+function limitFields(items, onInput) {
+  const controls = {};
+  const rows = items.map(item => {
+    const control = item.choices ? select(item.choices.map(text => [text, text]), item.value) : input(item.time ? {maxlength:'5', inputmode:'numeric', placeholder:'08:00'} : {type:'number', min:String(item.min), max:String(item.max), inputmode:'numeric'}); control.value = item.value; control.id = 'limit-' + item.key; controls[item.key] = control;
+    control.addEventListener('input', onInput);
+    return el('div', {class:'limit'}, el('label', {for:control.id, text:item.name}), el('p', {class:'hint', text:item.note}), control);
+  });
+  return {rows, values:() => Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.value]))};
+}
+const useWords = (text, words) => text.replace(/\{([^{}]+)\}/g, (whole, name) => words[name] === undefined ? whole : words[name]);
+const PENALTY_TEXT = '借用{場復期限} 前沒有上傳場復照片，記 {逾期點數} 點。{累計期間}累計 {停權門檻}，停止借用所有空間 {停權天數} 天。';
+function penaltyRuleTab() {
+  const error = el('p', {class:'err', role:'alert'}), save = el('button', {type:'button', class:'btn btn-main', text:'儲存處罰規則', disabled:true});
+  const now = el('p', {id:'penaltyNow', style:'font-weight:600', text:useWords(PENALTY_TEXT, settings.words)});
+  const form = limitFields(settings.limits.filter(item => item.penalty), () => { dirty = true; save.disabled = false; });
+  save.addEventListener('click', () => working(save, async () => {
+    error.textContent = '';
+    try {
+      const limits = form.values(), preview = await call('previewPenalty', {limits}), stops = preview.changes.filter(c => c.stop && !c.moved), frees = preview.changes.filter(c => !c.stop), moved = preview.changes.filter(c => c.moved);
+      const group = (title, list, text) => list.length ? [el('h3', {style:'margin-top:14px', text:title}), el('ul', {}, list.map(c => el('li', {class:'item'}, el('b', {text:c.club}), el('span', {class:'hint', text:text(c)}))))] : [];
+      modal({title:'儲存新的處罰規則？', focus:false, body:[el('p', {text:useWords(PENALTY_TEXT, preview.words)}), ...group('會開始停權', stops, c => c.until ? '到 ' + c.until : ''), ...group('會恢復借用', frees, () => ''), ...group('停權時間會改變', moved, c => '改到 ' + c.until),
+        preview.changes.length ? null : el('p', {class:'hint', style:'margin-top:10px', text:'目前沒有單位的停權狀態會因此改變。'}), el('p', {class:'note', style:'margin:14px 0 0', text:'系統不會自動通知社團，請另外公告。'})],
+        actions:[{text:'再想想', run:() => {}}, {text:'儲存', kind:'btn-main', run:async box => { const result = await call('saveLimits', {limits, penalty:true}); dirty = false; box.close(); await settingsSaved(result.changes.length ? '處罰規則已更新。' : '內容和原本一樣，沒有更改。'); return false; }}]});
+    } catch (problem) { if (!problem.login) error.textContent = problem.message; }
+  }));
+  return [el('div', {class:'note'}, el('p', {class:'hint', text:'目前的規則'}), now), el('div', {class:'panel'}, form.rows), el('p', {class:'hint', style:'margin-bottom:12px', text:'同學看到的「記點停權」頁、通知信，以及借用辦法裡用大括號寫的數字會一起改。借用辦法裡直接打的文字，請到「借用辦法」修改。'}), error, el('div', {class:'btns', style:'margin-top:8px'}, save)];
+}
+function limitTab() {
+  const error = el('p', {class:'err', role:'alert'}), save = el('button', {type:'button', class:'btn btn-main', text:'儲存系統規定', disabled:true});
+  const form = limitFields(settings.limits.filter(item => !item.penalty), () => { dirty = true; save.disabled = false; });
+  save.addEventListener('click', () => working(save, async () => {
+    error.textContent = '';
+    try { const result = await call('saveLimits', {limits:form.values()}); dirty = false; await settingsSaved(result.changes.length ? '系統規定已更新。' : '內容和原本一樣，沒有更改。'); } catch (problem) { if (!problem.login) error.textContent = problem.message; }
+  }));
+  return [el('p', {class:'note', text:'改這裡，登記檢查和借用辦法裡用大括號寫的數字會一起改。場復期限、記點和停權在「處罰規則」。'}), el('div', {class:'panel'}, form.rows), error, el('div', {class:'btns', style:'margin-top:8px'}, save)];
+}
+
+// ============================================================
+// 通知
+// ============================================================
+async function showNotify() {
+  const host = $('p-notify'); host.replaceChildren(head('notify', '通知'), loading('讀取通知設定'));
+  try { drawNotify(await call('integration')); } catch (error) { failed(host, error, showNotify); }
+}
+function drawNotify(now) {
+  const host = $('p-notify'), error = el('p', {class:'err', role:'alert'}), save = el('button', {type:'button', class:'btn btn-main', text:'儲存通知設定', disabled:true});
+  const coordination = area(now.coordination.split(',').join('\n'), 2), council = input({type:'email'}), afterUse = tick('借用結束後一小時內，提醒社團上傳場復照片', now.afterUse, '連續借同一個場地時，最後一段結束才寄。已經結案的不會寄。'), reminder = tick('場復期限當天，再提醒還沒上傳的社團', now.reminder, '每天寄一次，同一個聯絡人只收到一封。'), lineToken = input({type:'password', autocomplete:'new-password', placeholder:now.lineReady ? '已設定，結尾是 ' + now.lineTail : '尚未設定'}), target = input({placeholder:'使用原本的群組', spellcheck:'false'}), site = input({type:'url', placeholder:'https://'});
+  council.value = now.council; target.value = now.lineTarget; site.value = now.siteUrl;
+  const touch = () => { dirty = true; save.disabled = false; };
+  const store = async extra => { const result = await call('saveIntegration', Object.assign({siteUrl:site.value, coordination:coordination.value, council:council.value, afterUse:afterUse.box.checked, reminder:reminder.box.checked, lineToken:lineToken.value, lineTarget:target.value}, extra)); dirty = false; if (data) data.lineReady = result.lineReady; drawNotify(result); };
+  save.addEventListener('click', () => working(save, async () => { error.textContent = ''; try { await store(); toast('通知設定已儲存。'); } catch (problem) { if (!problem.login) error.textContent = problem.message; } }));
+  // 測試只會用已經存好的設定
+  const test = (button, message, run) => working(button, async () => { message.textContent = ''; if (dirty) { message.textContent = '請先儲存設定再測試。'; return; } try { await run(); } catch (problem) { if (!problem.login) message.textContent = problem.message; } });
+  const lineError = el('p', {class:'err', role:'alert', style:'margin-top:8px'}), mailError = el('p', {class:'err', role:'alert', style:'margin-top:8px'}), mailTo = input({type:'email', placeholder:'你的 Email', 'aria-label':'測試信收件人'});
+  mailTo.addEventListener('input', event => event.stopPropagation());
+  const line = (ok, title, text) => [Object.assign(icon(ok ? 'ok' : 'warn'), {}), el('div', {}, el('b', {text:title}), text ? el('p', {class:'hint', text}) : null)];
+  const status = el('div', {class:'state'}, [line(true, '寄信帳號 ' + (now.sender || '讀不到'), now.quota == null ? '' : '今天還能寄給 ' + now.quota + ' 個收件人'), ...now.triggers.map(t => line(t.ok, t.name + (t.ok ? '：正常' : '：還沒設定'), t.ok ? '' : '請試算表擁有者在 Apps Script 執行一次 setup。')), line(now.lineReady, now.lineReady ? 'LINE 權杖已設定' : 'LINE 還沒設定', now.lineReady ? '' : '沒有設定時只寄 Email，其他功能照常。')].flat());
+  status.querySelectorAll('.ico').forEach(node => node.classList.add(node.firstChild.getAttribute('href') === '#i-ok' ? 'good' : 'warn'));
+  const form = el('div', {},
+    el('div', {class:'panel'}, el('h3', {style:'margin-bottom:12px', text:'同學使用的網址'}), field('入口網址（可不填）', site, '有另外架入口網頁時填在這裡，提醒信會附這個網址。沒有填就用 Apps Script 的部署網址。')),
+    el('div', {class:'panel'}, el('h3', {style:'margin-bottom:12px', text:'Email'}), field('協調通知收件人', coordination, '社團發起協調時會收到信。一行一個，最多 10 個。'), field('每日彙整收件人', council, '每天中午自動核准後，寄一封名單到這裡。'), afterUse.node, reminder.node,
+      el('div', {class:'label', style:'margin-top:8px', text:'寄測試信'}), el('div', {class:'btns'}, el('div', {style:'flex:1 1 200px'}, mailTo), el('button', {type:'button', class:'btn', text:'寄出', onclick:event => test(event.currentTarget, mailError, async () => { await call('testEmail', {to:mailTo.value}); toast('測試信已寄出，請到信箱確認。'); })})), mailError),
+    el('div', {class:'panel'}, el('h3', {style:'margin-bottom:4px', text:'LINE 群組通知'}), el('p', {class:'hint', style:'margin-bottom:14px', text:'登記、核准、退回、取消、結案和記點時，會傳到議會的 LINE 群組。'}),
+      field('Channel access token', lineToken, '在 LINE Developers 的 Messaging API 頁面。' + (now.lineReady ? '不更換就留空白。' : '')), field('群組 ID', target, 'C 開頭加 32 個英數字。留空白會維持目前的群組。'),
+      el('div', {class:'btns'}, el('button', {type:'button', class:'btn', text:'傳測試訊息到群組', disabled:!now.lineReady, onclick:event => test(event.currentTarget, lineError, async () => { await call('testLine'); toast('測試訊息已送出，請到 LINE 群組確認。'); })}), el('button', {type:'button', class:'btn', text:'換群組，但不知道 ID', onclick:() => findGroup(target, touch)}),
+        now.lineReady ? el('button', {type:'button', class:'btn btn-text red', text:'停用 LINE', onclick:() => modal({title:'停用 LINE 通知？', focus:false, body:el('p', {text:'會刪除已存的權杖。之後要恢復，需要重新貼上。Email 不受影響。'}), actions:[{text:'保留', run:() => {}}, {text:'停用', kind:'btn-stop', run:async () => { await store({removeLine:true}); toast('已停用 LINE 通知。'); }}]})}) : null), lineError));
+  form.addEventListener('input', touch);
+  host.replaceChildren(head('notify', '通知', '設定誰會收到信，以及議會 LINE 群組的通知。'), el('div', {class:'panel'}, el('h3', {style:'margin-bottom:12px', text:'目前狀態'}), status), form, error, el('div', {class:'btns', style:'margin-top:8px'}, save));
+}
+function findGroup(target, touch) {
+  const result = el('div'), step = text => el('li', {style:'margin-bottom:8px', text});
+  let code = '';
+  const box = modal({title:'取得 LINE 群組 ID', focus:false, body:[
+    el('div', {class:'note warn'}, el('b', {text:'先確認這個官方帳號沒有接別的系統'}), el('p', {text:'一個官方帳號只能設一個 Webhook 網址。如果它已經是聊天機器人在用的，改網址會讓機器人停止回覆。那種情況請向機器人的管理者要群組 ID，不要用這個方法。'})),
+    el('ol', {style:'list-style:decimal;padding-left:22px'}, step('把官方帳號加進新的 LINE 群組。'), step('在 Apps Script 另外新增一個部署，「誰可以存取」選「任何人」，複製它的 /exec 網址。只限學校帳號的部署收不到 LINE 的訊息。'), step('到 LINE Developers 的 Messaging API，把 Webhook URL 改成這個網址，並開啟「Use webhook」。按 Verify 出現 302 是正常的。'), step('按下面的「產生代碼」，10 分鐘內在群組裡傳出那串代碼。'), step('回來按「檢查」。完成後把 Webhook 改回來，並封存剛才新增的部署。')), result],
+    actions:[{text:'產生代碼', kind:'btn-main', run:async () => { code = (await call('groupCodeStart')).code; result.replaceChildren(el('div', {class:'note', style:'margin:8px 0 0'}, '在群組傳這串文字：', el('b', {class:'num', style:'font-size:24px;display:block;user-select:all', text:code}))); return false; }},
+      {text:'檢查', run:async () => { if (!code) throw new Error('請先按「產生代碼」，再到群組傳出代碼。'); const id = (await call('groupCodeCheck')).groupId; if (!id) throw new Error('還沒收到代碼。請確認官方帳號在群組裡、Webhook 已開啟，再試一次。'); target.value = id; touch(); box.close(); toast('已填入新的群組 ID，請按「儲存通知設定」。'); return false; }}]});
+}
+
+// ============================================================
+// 操作紀錄
+// ============================================================
+async function showLog() {
+  const host = $('p-log'); host.replaceChildren(head('log', '操作紀錄'), loading('讀取操作紀錄'));
+  try {
+    const items = (await call('log')).log;
+    host.replaceChildren(head('log', '操作紀錄', '最近 200 筆。更早的在試算表「操作紀錄」分頁。直接在試算表修改的不會記在這裡。'), items.length ? el('ul', {class:'rows'}, items.map(item => el('li', {class:'row plain'}, el('div', {class:'row-main'}, el('small', {class:'num', style:'font-size:16px', text:item.at}), el('b', {text:item.name + '　' + item.action}), item.target ? el('small', {text:item.target}) : null, item.detail ? el('small', {text:item.detail}) : null)))) : empty('還沒有紀錄'));
+  } catch (error) { failed(host, error, showLog); }
+}
+
+// 重新整理時沿用這個分頁的登入
+(() => {
+  let saved = null; try { saved = JSON.parse(remember('venue-admin') || 'null'); } catch (error) { saved = null; }
+  if (saved && saved.token) { token = saved.token; me = saved.me; $('loginName').value = me; enter(false); } else showLogin('');
+})();
+</script>
+</body>
+</html>
