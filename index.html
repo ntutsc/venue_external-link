@@ -309,13 +309,20 @@ details.fold[open] > summary::after { transform:rotate(-135deg) translate(-2px,-
 .gate { display:grid; gap:10px; margin-top:12px; }
 
 /* ---------- 記點停權 ---------- */
-.pen { background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); padding:16px; margin-bottom:10px; }
+.pen { background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); margin-bottom:10px; }
 .pen.stop { border-color:var(--red); }
-.pen-top { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:start; }
-.pen-top h3 { font-size:17px; line-height:1.4; }
-.pen-say { margin:2px 0 14px; color:var(--ink-2); font-size:15px; }
+.pen > summary { display:grid; grid-template-columns:minmax(0,1fr) auto 12px; gap:2px 12px; align-items:center; min-height:64px; padding:12px 16px; cursor:pointer; list-style:none; border-radius:13px; }
+.pen > summary::-webkit-details-marker { display:none; }
+.pen > summary::after { content:""; grid-column:3; grid-row:1; width:9px; height:9px; border-right:2px solid var(--ink-2); border-bottom:2px solid var(--ink-2); transform:rotate(45deg) translate(-2px,-2px); transition:transform .15s; }
+.pen[open] > summary::after { transform:rotate(-135deg) translate(-2px,-2px); }
+.pen[open] > summary { border-radius:13px 13px 0 0; }
+@media (hover:hover) { .pen > summary:hover { background:var(--sunken); } }
+.pen > summary h3 { font-size:17px; line-height:1.4; overflow-wrap:anywhere; }
+.pen-say { grid-column:1 / -1; color:var(--ink-2); font-size:15px; }
+.pen-say:empty { display:none; }
 .pen-say b { color:var(--ink); }
 .pen.stop .pen-say b { color:var(--red); }
+.pen-in { padding:14px 16px 16px; border-top:1px solid var(--line); }
 .tl h4 { display:flex; align-items:baseline; gap:8px; margin:0 0 8px; font-size:15px; }
 .tl h4 span { font-weight:400; color:var(--ink-2); }
 .tl ol { list-style:none; margin:0 0 14px; }
@@ -1370,7 +1377,7 @@ function renderRecords() {
   const stat = (label, value, unitText, hot) => el('div', {class:hot ? 'hot' : ''}, el('dt', {text:label}), el('dd', {class:'num'}, String(value), el('small', {text:unitText})));
   const parts = [el('dl', {class:'sum'}, stat('累計借用', used, '次'), stat('待場復', todo, '筆', todo > 0), stat(WORDS['本期'] + '記點', penalty ? penalty.points : 0, '點', penalty && penalty.points > 0))];
   if (penalty && penalty.status === '停權中') parts.push(el('div', {class:'note stop gap'}, el('strong', {text:'目前停權中'}), '，' + (penalty.manualSuspension ? '請洽程序主委確認解除。' : timeText(penalty.suspensionUntil) + ' 恢復借用。')));
-  if (penalty && penalty.violationHistory.length) parts.push(el('details', {class:'fold', style:'margin-bottom:16px', open:recordsView.fold, ontoggle:event => { recordsView.fold = event.currentTarget.open; }}, el('summary', {text:'記點時間軸，共 ' + pointsOf(penalty) + ' 點'}), el('div', {class:'fold-in'}, penaltyTimeline(penalty, 3))));
+  if (penalty && penalty.violationHistory.length) parts.push(el('details', {class:'fold', style:'margin-bottom:16px', open:recordsView.fold, ontoggle:event => { recordsView.fold = event.currentTarget.open; }}, el('summary', {text:'記點時間軸，共 ' + pointsOf(penalty) + ' 點'}), el('div', {class:'fold-in'}, penaltyTimeline(penalty, 10))));
   const select = (id, label, value, options, key) => el('div', {}, el('label', {for:id, text:label}), el('select', {class:'select', id, onchange:event => { update({[key]:event.target.value}); $(id).focus(); }}, options.map(([v, t]) => el('option', {value:v, text:t, selected:v === value}))));
   const [from, to] = periodRange(recordsView), named = PERIODS.find(([key]) => key === recordsView.period), range = rangeText(from, to);
   parts.push(el('div', {class:'filters'}, el('div', {class:'two'},
@@ -1446,6 +1453,7 @@ function recordCard(r, unit) {
 // 記點停權
 // ============================================================
 let penalties = null;
+const penOpen = new Set(); // 展開中的單位，重新整理清單時保持展開
 async function loadPenalties() {
   const body = $('penaltyBody');
   if (!penalties) body.replaceChildren(el('div', {class:'loading'}, el('span', {class:'spin'}), '讀取記點紀錄'));
@@ -1467,9 +1475,11 @@ function renderPenalties() {
   body.replaceChildren(...list.map(p => {
     const stop = p.status === '停權中', left = LIMITS.suspendCount - p.points, due = (p.overdueBookings || []).filter(b => b.status === '未完成場復').length;
     const state = stop ? [el('b', {text:p.manualSuspension ? '請洽程序主委確認解除。' : timeText(p.suspensionUntil) + ' 恢復借用。'})] : !p.points ? [] : [left > 0 ? '再 ' + left + ' 點會停權 ' + LIMITS.suspendDays + ' 天。' : '停權期間已結束。'];
-    if (due) state.push('還有 ' + due + ' 次借用沒補交場復照片。');
-    return el('article', {class:'pen' + (stop ? ' stop' : '')}, el('div', {class:'pen-top'}, el('h3', {text:p.club}), stop ? tag('overdue', '停權中') : p.points ? tag('pending', WORDS['本期'] + ' ' + p.points + ' 點') : tag('', WORDS['本期'] + ' 0 點')),
-      el('p', {class:'pen-say'}, state), penaltyTimeline(p, query && list.length === 1 ? 99 : 3));
+    if (due) state.push('還有 ' + due + ' 次沒補交照片。');
+    // 收合時只看名稱、點數和一句說明；搜尋到只剩一個單位時直接展開。
+    return el('details', {class:'pen' + (stop ? ' stop' : ''), open:penOpen.has(p.club) || (!!query && list.length === 1), ontoggle:event => { penOpen[event.currentTarget.open ? 'add' : 'delete'](p.club); }},
+      el('summary', {}, el('h3', {text:p.club}), stop ? tag('overdue', '停權中') : p.points ? tag('pending', WORDS['本期'] + ' ' + p.points + ' 點') : tag('', WORDS['本期'] + ' 0 點'), el('p', {class:'pen-say'}, state)),
+      el('div', {class:'pen-in'}, penaltyTimeline(p, 10)));
   }));
 }
 // ---------- 記點時間軸：一次違規一個點，依累計期間分段 ----------
